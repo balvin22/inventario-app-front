@@ -1,16 +1,53 @@
-# React + Vite
+# 📦 Inventario App — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Interfaz web del sistema de inventario: dashboard de existencias, registro de entradas y salidas por ruta, configuración de periodos y descarga de reportes en Excel y PDF.
 
-Currently, two official plugins are available:
+🔗 **Demo:** [inventario-app-front.vercel.app](https://inventario-app-front.vercel.app) · **API:** [inventario-app](https://github.com/balvin22/inventario-app)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## ✨ Funcionalidades
 
-## React Compiler
+- **Dashboard de inventario global** con búsqueda, filtros por categoría y periodo, y paginación.
+- **Detalle por periodo:** desglose por semanas y resumen de consumo por ruta.
+- **Productos:** tarjetas de estadísticas, tabla y formulario para crear y editar.
+- **Movimientos:** registro de entradas y salidas, con destino a una ruta o a un tercero.
+- **Configuración:** gestión de periodos, semanas y rutas.
+- **Reportes:** descarga del inventario en Excel y del acta de entrega en PDF.
+- Notificaciones con toasts, estados vacíos y diseño responsive.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 🛠️ Stack
 
-## Expanding the ESLint configuration
+React 19 · Vite 7 · Tailwind CSS 4 · React Router 7 · Axios · Lucide Icons · React Hot Toast · desplegado en Vercel
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## 🗂️ Estructura
+
+```
+src/
+├── api/          # cliente Axios (URL de la API por variable de entorno)
+├── hooks/        # lógica de datos: useProductos, useMovimientos, usePeriodos, useRutas...
+├── components/   # dashboard, productos, movimientos, configuracion, ui
+├── layouts/      # layout principal con navegación
+└── pages/        # Dashboard, Productos, Movimientos, Configuracion
+```
+
+La lógica de consumo de la API vive en **custom hooks**, así que las páginas solo se encargan de mostrar los datos.
+
+## 🚀 Cómo ejecutarlo
+
+Necesitas la [API](https://github.com/balvin22/inventario-app) corriendo en local o desplegada.
+
+```bash
+git clone https://github.com/balvin22/inventario-app-front.git
+cd inventario-app-front
+npm install
+npm run dev
+```
+
+Por defecto apunta a `http://127.0.0.1:8000`. Para usar otra API, crea un archivo `.env`:
+
+```env
+VITE_API_URL=https://tu-api.onrender.com
+```
+
+## 👤 Autor
+
+**Sebastián Balvín** · [GitHub](https://github.com/balvin22)
