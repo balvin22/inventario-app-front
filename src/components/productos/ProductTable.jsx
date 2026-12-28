@@ -1,3 +1,4 @@
+import { formatearNumero } from '../../lib/formato';
 import Acciones from '../ui/Acciones';
 import { EtiquetaCategoria } from '../ui/Categoria';
 
@@ -20,6 +21,11 @@ export default function ProductTable({ productos, onEdit, onDelete }) {
                     <tr key={p.id} className="hover:bg-stone-50">
                         <th scope="row" className="td text-left font-medium">
                             {p.nombre}
+                            {(p.unidad || p.stock_minimo) && (
+                                <span className="block mt-0.5 text-xs font-normal text-stone-500">
+                                    {[p.unidad && `En ${p.unidad}`, p.stock_minimo && `avisa con ${formatearNumero(p.stock_minimo)}`].filter(Boolean).join(' · ')}
+                                </span>
+                            )}
                             <span className="block sm:hidden mt-1.5"><EtiquetaCategoria id={p.categoria} /></span>
                         </th>
                         <td className="td hidden sm:table-cell"><EtiquetaCategoria id={p.categoria} /></td>

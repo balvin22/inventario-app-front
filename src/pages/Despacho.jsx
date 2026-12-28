@@ -39,7 +39,7 @@ function FilaProducto({ producto, stock, cantidad, onCantidad }) {
             <label htmlFor={`cantidad-${producto.id}`} className="flex-1 min-w-0">
                 <span className="block text-sm font-medium wrap-break-word">{producto.nombre}</span>
                 <span className={`text-sm tabular-nums ${falta ? 'font-medium text-amber-800' : 'text-stone-600'}`}>
-                    Stock {formatearNumero(stock)}{cantidad !== '' && ` · quedarán ${formatearNumero(queda)}`}
+                    Stock {formatearNumero(stock)}{producto.unidad && ` ${producto.unidad}`}{cantidad !== '' && ` · quedarán ${formatearNumero(queda)}`}
                 </span>
             </label>
             {falta && <AlertTriangle size={18} className="shrink-0 text-amber-700" aria-label="Supera el stock" />}

@@ -41,7 +41,7 @@ export default function Movimientos() {
 
     const borrado = useAccion((m) => api.delete(`/movimientos/${m.id}`), { exito: 'Movimiento eliminado', error: 'No se pudo eliminar el movimiento' });
     const eliminar = async (m) => {
-        const detalle = `Se eliminará la ${m.tipo} de ${formatearNumero(m.cantidad)} de «${nombreProducto(m.producto_id)}» y cambiarán las existencias. Esta acción no se puede deshacer.`;
+        const detalle = `Se eliminará la ${m.tipo} de ${formatearNumero(m.cantidad)} de «${nombreProducto(m.producto_id)}» y cambiarán las existencias. Quedará constancia en el historial.`;
         if (await confirmar({ titulo: 'Eliminar movimiento', detalle, accion: 'Eliminar' })) borrado.mutate(m);
     };
 

@@ -1,7 +1,8 @@
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, ArrowLeftRight, Settings, LogOut } from 'lucide-react';
+import { LayoutDashboard, Package, ArrowLeftRight, Settings, LogOut, KeyRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import CambiarPassword from '../components/CambiarPassword';
 import Logo from '../components/ui/Logo';
 import LimiteError from '../components/ui/LimiteError';
 
@@ -14,22 +15,27 @@ const SECCIONES = [
 
 function Usuario({ compacto }) {
     const { usuario, esAdmin, cerrarSesion } = useAuth();
+    const [cambiando, setCambiando] = useState(false);
     return (
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center min-w-0">
             {!compacto && (
                 <>
-                    <span aria-hidden="true" className="flex items-center justify-center size-9 shrink-0 rounded-full bg-marca-700 text-sm font-semibold">
+                    <span aria-hidden="true" className="flex items-center justify-center size-8 shrink-0 mr-2 rounded-full bg-marca-700 text-sm font-semibold">
                         {usuario.nombre.charAt(0).toUpperCase()}
                     </span>
                     <span className="flex-1 min-w-0">
-                        <span className="block text-sm font-medium truncate">{usuario.nombre}</span>
+                        <span className="line-clamp-2 wrap-anywhere text-sm leading-tight font-medium">{usuario.nombre}</span>
                         <span className="block text-xs text-marca-200">{esAdmin ? 'Administrador' : 'Operador'}</span>
                     </span>
                 </>
             )}
-            <button type="button" onClick={cerrarSesion} title="Cerrar sesión" aria-label="Cerrar sesión" className="flex items-center justify-center size-10 shrink-0 rounded-lg text-marca-200 transition-colors hover:bg-marca-800 hover:text-white">
+            <button type="button" onClick={() => setCambiando(true)} title="Cambiar contraseña" aria-label="Cambiar contraseña" className="flex items-center justify-center size-10 lg:size-8 shrink-0 rounded-lg text-marca-200 transition-colors hover:bg-marca-800 hover:text-white">
+                <KeyRound size={18} />
+            </button>
+            <button type="button" onClick={cerrarSesion} title="Cerrar sesión" aria-label="Cerrar sesión" className="flex items-center justify-center size-10 lg:size-8 shrink-0 rounded-lg text-marca-200 transition-colors hover:bg-marca-800 hover:text-white">
                 <LogOut size={18} />
             </button>
+            {cambiando && <CambiarPassword onClose={() => setCambiando(false)} />}
         </div>
     );
 }

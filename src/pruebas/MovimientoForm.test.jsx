@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MovimientoForm from '../components/MovimientoForm';
 import { dibujar, fallo, simularServidor } from './servidorFalso';
@@ -55,7 +55,7 @@ describe('fecha y periodo', () => {
         expect(screen.getByLabelText('Fecha y hora')).toHaveValue('2026-01-05T10:00');
         await f.pulsar('Guardar cambios');
         await waitFor(() => expect(f.alCerrar).toHaveBeenCalled());
-        expect(f.enviados('PATCH /movimientos/7')[0].fecha).toBe('2026-01-05T15:00:00.000Z');
+        expect(f.enviados('PATCH /movimientos/7')[0].fecha).toBe('2026-01-05T15:00:00Z');
     });
 
     it('sin movimientos previos no propone periodo', async () => {
@@ -73,6 +73,29 @@ describe('fecha y periodo', () => {
     it('al editar respeta el periodo guardado aunque la fecha sea de otro', async () => {
         const f = await abrir({ id: 7, fecha: '2026-01-05T15:00:00Z', producto_id: 1, periodo_id: 2, cantidad: 4, tipo: 'entrada' });
         expect(f.lista('Periodo')).toHaveValue('2');
+    });
+});
+
+describe('editar sin alterar lo demás', () => {
+    const original = { id: 7, fecha: '2026-01-05T15:00:42Z', producto_id: 1, periodo_id: 2, cantidad: 4, tipo: 'entrada' };
+    const guardarCambios = async (f, campo, valor) => {
+        await waitFor(() => expect(f.lista('Producto')).toHaveValue('1'));
+        fireEvent.change(screen.getByLabelText(campo), { target: { value: valor } });
+        await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    };
+
+    it('conserva los segundos de la fecha si no se toca', async () => {
+        let enviado;
+        const f = await abrir(original, { 'PATCH /movimientos/7': ({ cuerpo }) => { enviado = cuerpo; return {}; } });
+        await guardarCambios(f, 'Cantidad', '5');
+        await waitFor(() => expect(enviado).toMatchObject({ fecha: original.fecha, cantidad: 5 }));
+    });
+
+    it('envía la fecha nueva si se cambia', async () => {
+        let enviado;
+        const f = await abrir(original, { 'PATCH /movimientos/7': ({ cuerpo }) => { enviado = cuerpo; return {}; } });
+        await guardarCambios(f, 'Fecha y hora', '2026-01-06T08:30');
+        await waitFor(() => expect(enviado.fecha).toBe(new Date('2026-01-06T08:30').toISOString()));
     });
 });
 

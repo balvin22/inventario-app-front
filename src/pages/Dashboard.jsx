@@ -59,7 +59,7 @@ export default function Dashboard() {
                     <option value="">Categoría: todas</option>
                     {Object.entries(CATEGORIAS).map(([id, c]) => <option key={id} value={id}>{c.nombre}</option>)}
                 </select>
-                <select aria-label="Periodo" value={filtros.periodo} onChange={(e) => cambiar({ periodo: e.target.value })} className="campo">
+                <select aria-label="Periodo" value={filtros.periodo} onChange={(e) => cambiar({ periodo: e.target.value, ...(filtros.estado === 'bajo' && { estado: '' }) })} className="campo">
                     <option value="">Periodo: todos</option>
                     {periodos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                 </select>
@@ -71,7 +71,7 @@ export default function Dashboard() {
                 detalle={hayFiltros ? 'Prueba con otros filtros.' : 'Aparecerán aquí cuando se agreguen al catálogo.'}
                 accion={hayFiltros && <button type="button" onClick={limpiar} className="btn btn-claro">Quitar filtros</button>}
                 pie={<Paginacion page={pagina} totalPages={pagination?.total_pages ?? 0} setPage={irAPagina} loading={consulta.isFetching} />}>
-                <TablaGlobal periodos={headers} filas={filas} />
+                <TablaGlobal periodos={headers} filas={filas} conMinimo={!filtros.periodo} />
             </Panel>
 
             {verActa && <ActaDashboardModal filtros={params} total={total} onClose={() => setVerActa(false)} />}
