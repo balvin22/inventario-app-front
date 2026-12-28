@@ -113,15 +113,17 @@ describe('tablero', () => {
         expect(screen.getAllByText('−4')).toHaveLength(2);
     });
 
-    it('el detalle del periodo suma las salidas de cada producto por ruta', async () => {
+    it('el detalle del periodo cuadra los saldos y suma las salidas por ruta', async () => {
         const salida = { producto: 'Arroz', categoria: 'grano', cantidad: 2 };
         simularServidor({
             'GET /periodos/': [], 'GET /reportes/dashboard/matrix/undefined': {
-                semanas_header: [], data: [{ producto_id: 1, nombre: 'Arroz', categoria: 'grano', resumen: { entradas: 0, salidas: 5, balance: -5 }, semanas: {} }],
+                semanas_header: [], data: [{ producto_id: 1, nombre: 'Arroz', categoria: 'grano', resumen: { inicial: 12, entradas: 0, salidas: 5, balance: -5, final: 7 }, semanas: {} }],
                 rutas_completas: { 'Ruta Norte': { 1: [salida, { ...salida, cantidad: 3 }] } }, terceros_completos: {}, pagination: { total: 1, total_pages: 1 },
             },
         });
         dibujar(<Periodo />);
+        const fila = await screen.findByRole('row', { name: /Arroz/ });
+        expect([...fila.querySelectorAll('td')].map((c) => c.textContent)).toEqual(['12', '–', '−5', '7']);
         const productosRuta = await screen.findByRole('list', { name: 'Productos de Ruta Norte' });
         expect(productosRuta).toHaveTextContent(/^Arroz5$/);
         // Sin semanas creadas no se ofrece elegir semana

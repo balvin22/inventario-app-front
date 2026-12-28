@@ -1,26 +1,20 @@
 import { useRef, useState } from 'react';
-import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Loader2, Truck, User } from 'lucide-react';
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Loader2 } from 'lucide-react';
 import api from '../api/axios';
-import { useAccion, useDatos, usePeriodos, useProductosTodos, useRutas, useSemanas } from '../api/consultas';
+import { useAccion, useDatos, usePeriodoReciente, usePeriodos, useProductosTodos, useSemanas } from '../api/consultas';
 import { CATEGORIAS } from '../lib/categorias';
 import { aFechaLocalInput, formatearNumero } from '../lib/formato';
+import CamposDestino from './movimientos/CamposDestino';
 import Campo from './ui/Campo';
 import Modal from './ui/Modal';
 import Segmentos from './ui/Segmentos';
 
 const TIPOS = [{ valor: 'entrada', texto: 'Entrada', icono: ArrowDownLeft }, { valor: 'salida', texto: 'Salida', icono: ArrowUpRight }];
-const DESTINOS = [{ valor: 'ruta', texto: 'Ruta', icono: Truck }, { valor: 'tercero', texto: 'Tercero', icono: User }];
-
-/** Periodo que contiene la fecha indicada (YYYY-MM-DD…); se compara por día. */
-const periodoDe = (periodos, fecha) => {
-    const dia = fecha.slice(0, 10);
-    return periodos.find((p) => p.fecha_inicio.slice(0, 10) <= dia && dia <= p.fecha_fin.slice(0, 10))?.id ?? '';
-};
 
 export default function MovimientoForm({ onClose, initialData }) {
     const { data: productos = [], isPending: cargandoProductos } = useProductosTodos();
     const { data: periodos = [] } = usePeriodos();
-    const { data: rutas = [] } = useRutas();
+    const periodoReciente = usePeriodoReciente();
     const selectorProducto = useRef(null);
 
     const [datos, setDatos] = useState(() => ({
@@ -39,8 +33,9 @@ export default function MovimientoForm({ onClose, initialData }) {
 
     const esSalida = datos.tipo === 'salida';
     const aRuta = datos.destino_tipo === 'ruta';
-    // Se propone el periodo de la fecha hasta que se elija otro
-    const periodoId = datos.periodo_id ?? periodoDe(periodos, datos.fecha);
+    // Se propone el último periodo usado hasta que se elija otro. No se deduce de la fecha:
+    // los movimientos suelen registrarse antes de que empiece su periodo
+    const periodoId = datos.periodo_id ?? periodoReciente;
 
     // Galería y aseo se controlan por semana. En aseo solo es obligatoria si el periodo tiene semanas creadas
     const categoria = productos.find((p) => p.id === Number(datos.producto_id))?.categoria;
@@ -55,10 +50,6 @@ export default function MovimientoForm({ onClose, initialData }) {
     const disponible = esSalida && datos.producto_id ? stock?.stock_actual : undefined;
     const superaStock = disponible !== undefined && Number(datos.cantidad) > disponible;
 
-    // La ruta de un movimiento antiguo puede haberse eliminado del catálogo
-    const nombresRutas = rutas.map((r) => r.nombre);
-    if (datos.ruta_nombre && !nombresRutas.includes(datos.ruta_nombre)) nombresRutas.push(datos.ruta_nombre);
-
     const guardado = useAccion(
         ({ cuerpo }) => (initialData ? api.patch(`/movimientos/${initialData.id}`, cuerpo) : api.post('/movimientos/', cuerpo)),
         {
@@ -67,7 +58,7 @@ export default function MovimientoForm({ onClose, initialData }) {
             alTerminar: ({ otro }) => {
                 if (!otro) return onClose();
                 // Se conservan fecha, tipo, periodo y destino para registrar varios seguidos
-                cambiar({ producto_id: '', cantidad: '' });
+                cambiar({ producto_id: '', cantidad: '', periodo_id: periodoId });
                 selectorProducto.current?.focus();
             },
         }
@@ -109,7 +100,7 @@ export default function MovimientoForm({ onClose, initialData }) {
                         </select>
                     </Campo>
                     <Campo etiqueta="Cantidad">
-                        <input type="number" name="cantidad" inputMode="decimal" step="0.01" min="0.01" required value={datos.cantidad} onChange={alCambiar} className="campo" />
+                        <input type="number" name="cantidad" inputMode="decimal" step="0.01" min="0.01" required value={datos.cantidad} onChange={alCambiar} onWheel={(e) => e.currentTarget.blur()} className="campo" />
                     </Campo>
                 </div>
 
@@ -121,23 +112,7 @@ export default function MovimientoForm({ onClose, initialData }) {
                     </p>
                 )}
 
-                {esSalida && (
-                    <div className="space-y-4">
-                        <Segmentos etiqueta="Destino" nombre="destino_tipo" valor={datos.destino_tipo} onChange={(destino_tipo) => cambiar({ destino_tipo })} opciones={DESTINOS} />
-                        {aRuta ? (
-                            <Campo etiqueta="Ruta de destino">
-                                <select name="ruta_nombre" required value={datos.ruta_nombre} onChange={alCambiar} className="campo">
-                                    <option value="">Seleccionar…</option>
-                                    {nombresRutas.map((nombre) => <option key={nombre} value={nombre}>{nombre}</option>)}
-                                </select>
-                            </Campo>
-                        ) : (
-                            <Campo etiqueta="Quién lo recibe o motivo">
-                                <textarea name="nota_terceros" required rows={2} value={datos.nota_terceros} onChange={alCambiar} className="campo resize-none" />
-                            </Campo>
-                        )}
-                    </div>
-                )}
+                {esSalida && <CamposDestino datos={datos} cambiar={cambiar} />}
 
                 <div className="grid sm:grid-cols-2 gap-4">
                     <Campo etiqueta="Fecha y hora" className={usaSemana ? 'sm:col-span-2' : ''}>

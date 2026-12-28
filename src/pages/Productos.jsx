@@ -23,7 +23,7 @@ export default function Productos() {
     const [enEdicion, setEnEdicion] = useState(null); // {} al crear, el producto al editar
 
     const consulta = usePagina('/productos/', {
-        page: pagina, limit: 15, search: filtros.buscar || undefined, categoria: filtros.categoria || undefined,
+        page: pagina, limit: 25, search: filtros.buscar || undefined, categoria: filtros.categoria || undefined,
     });
     const { data: conteo } = useDatos('/productos/stats');
     const productos = consulta.data?.data ?? [];

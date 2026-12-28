@@ -26,7 +26,7 @@ export default function Dashboard() {
         periodo_id: filtros.periodo || undefined,
         estado: filtros.estado || undefined,
     };
-    const consulta = usePagina('/reportes/dashboard/matrix/global', { ...params, page: pagina, limit: 15 });
+    const consulta = usePagina('/reportes/dashboard/matrix/global', { ...params, page: pagina, limit: 25 });
     const { headers = [], data: filas = [], resumen, pagination } = consulta.data ?? {};
     const total = pagination?.total ?? 0;
 

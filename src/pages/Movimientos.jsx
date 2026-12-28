@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Truck } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { useAccion, usePagina, usePeriodos, useProductosTodos } from '../api/consultas';
 import { useAuth } from '../context/AuthContext';
@@ -28,7 +29,7 @@ export default function Movimientos() {
     const nombrePeriodo = (id) => periodos.find((p) => p.id === id)?.nombre ?? '';
 
     const consulta = usePagina('/movimientos/', {
-        page: pagina, limit: 15,
+        page: pagina, limit: 25,
         search: filtros.buscar || undefined,
         tipo: filtros.tipo || undefined,
         periodo_id: filtros.periodo || undefined,
@@ -47,6 +48,7 @@ export default function Movimientos() {
     return (
         <div className="space-y-6">
             <Cabecera titulo="Movimientos" detalle={consulta.data ? plural(consulta.data.total, 'registro', 'registros') + (hayFiltros ? ' con estos filtros' : ' en total') : 'Entradas y salidas de la bodega'}>
+                <Link to="/movimientos/despacho" className="btn btn-claro"><Truck size={18} aria-hidden="true" /> Despacho</Link>
                 <button type="button" onClick={() => setEnEdicion({})} className="btn btn-primario"><Plus size={18} aria-hidden="true" /> Registrar movimiento</button>
             </Cabecera>
 

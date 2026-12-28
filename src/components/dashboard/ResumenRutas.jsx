@@ -36,7 +36,7 @@ function Destino({ nombre, semanas, conSemanas }) {
                     <li key={producto} className="flex items-center justify-between gap-3 py-2 text-sm">
                         <span className="flex items-center gap-2 min-w-0">
                             <span className={`size-2.5 shrink-0 rounded-full ${datosCategoria(categoria).color}`} title={datosCategoria(categoria).nombre} />
-                            <span className="truncate" title={producto}>{producto}</span>
+                            <span className="wrap-break-word min-w-0">{producto}</span>
                         </span>
                         <span className="font-semibold tabular-nums">{formatearNumero(cantidad)}</span>
                     </li>
