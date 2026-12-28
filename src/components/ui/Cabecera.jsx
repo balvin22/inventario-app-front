@@ -5,7 +5,7 @@ export default function Cabecera({ titulo, detalle, children }) {
                 <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{titulo}</h1>
                 <p className="mt-1 text-stone-600">{detalle}</p>
             </div>
-            {children && <div className="flex gap-3 *:flex-1 sm:*:flex-none">{children}</div>}
+            {children && <div className="flex gap-3 *:grow sm:*:grow-0">{children}</div>}
         </header>
     );
 }

@@ -16,11 +16,13 @@ import Dashboard from './pages/Dashboard';
 const PAGINAS = {
   Productos: () => import('./pages/Productos'),
   Movimientos: () => import('./pages/Movimientos'),
+  Despacho: () => import('./pages/Despacho'),
   Periodo: () => import('./pages/Periodo'),
   Configuracion: () => import('./pages/Configuracion'),
 };
 const Productos = lazy(PAGINAS.Productos);
 const Movimientos = lazy(PAGINAS.Movimientos);
+const Despacho = lazy(PAGINAS.Despacho);
 const Periodo = lazy(PAGINAS.Periodo);
 const Configuracion = lazy(PAGINAS.Configuracion);
 
@@ -55,6 +57,7 @@ function Rutas() {
         <Route path="periodos/:id" element={<Periodo />} />
         <Route path="productos" element={<Productos />} />
         <Route path="movimientos" element={<Movimientos />} />
+        <Route path="movimientos/despacho" element={<Despacho />} />
         <Route path="configuracion" element={esAdmin ? <Configuracion /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

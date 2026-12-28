@@ -28,6 +28,12 @@ export const usePeriodos = () => useDatos('/periodos/');
 export const useRutas = () => useDatos('/rutas/');
 export const useSemanas = (periodoId) => useDatos(`/periodos/${periodoId}/semanas`, undefined, { enabled: Boolean(periodoId) });
 
+/** Periodo del movimiento más reciente: casi siempre es también el del siguiente. */
+export function usePeriodoReciente() {
+    const { data } = useDatos('/movimientos/', { page: 1, limit: 1 });
+    return data?.data[0]?.periodo_id ?? '';
+}
+
 /** Ejecuta un cambio, avisa del resultado y actualiza lo que esté en pantalla. */
 export function useAccion(ejecutar, { exito, error, alTerminar }) {
     const cliente = useQueryClient();

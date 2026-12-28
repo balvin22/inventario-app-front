@@ -6,6 +6,7 @@ Interfaz web del sistema de inventario: dashboard de existencias, registro de en
 
 ## ✨ Funcionalidades
 
+- **Despacho:** salida de varios productos a una misma ruta en una sola pantalla, con el stock a la vista.
 - **Inicio de sesión** con roles de administrador y operador: cada uno ve solo las acciones que puede hacer.
 - **Dashboard de inventario global** con búsqueda, filtros por categoría y periodo, y paginación.
 - **Detalle por periodo:** desglose por semanas y resumen de consumo por ruta.
@@ -28,7 +29,7 @@ src/
 ├── components/   # dashboard, productos, movimientos, configuracion, ui
 ├── layouts/      # layout principal con navegación
 ├── lib/          # formato de números y fechas, filtros en la dirección, categorías
-├── pages/        # Login, Dashboard, Periodo, Productos, Movimientos, Configuracion
+├── pages/        # Login, Dashboard, Periodo, Productos, Movimientos, Despacho, Configuracion
 └── pruebas/      # pruebas automáticas
 ```
 

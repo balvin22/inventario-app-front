@@ -14,7 +14,7 @@ export default function Periodo() {
     const navegar = useNavigate();
     const { pagina, irAPagina } = useFiltros([]);
     const { data: periodos = [] } = usePeriodos();
-    const consulta = usePagina(`/reportes/dashboard/matrix/${id}`, { page: pagina, limit: 15 });
+    const consulta = usePagina(`/reportes/dashboard/matrix/${id}`, { page: pagina, limit: 25 });
     const { semanas_header: semanas = [], data: filas = [], rutas_completas, terceros_completos, pagination } = consulta.data ?? {};
     const periodo = periodos.find((p) => p.id === Number(id));
 

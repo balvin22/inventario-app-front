@@ -22,6 +22,7 @@ async function abrir(initialData = null, rutas = {}) {
         'GET /periodos/1/semanas': [{ id: 11, numero: 1 }],
         'GET /periodos/2/semanas': [], // periodo sin semanas creadas, como en producción
         'GET /productos/1/stock': { stock_actual: 10 },
+        'GET /movimientos/': { data: [] },
         'POST /movimientos/': {},
         'PATCH /movimientos/7': {},
         ...rutas,
@@ -57,15 +58,16 @@ describe('fecha y periodo', () => {
         expect(f.enviados('PATCH /movimientos/7')[0].fecha).toBe('2026-01-05T15:00:00.000Z');
     });
 
-    it('no propone periodo si ninguno contiene la fecha', async () => {
+    it('sin movimientos previos no propone periodo', async () => {
         const f = await abrir();
         expect(f.lista('Periodo')).toHaveValue('');
     });
 
-    it('propone el periodo de hoy, incluido su último día', async () => {
-        vi.setSystemTime(new Date('2026-02-28T20:00:00Z'));
-        const f = await abrir();
-        expect(f.lista('Periodo')).toHaveValue('2');
+    it('propone el último periodo usado, aunque la fecha sea de otro', async () => {
+        // El 15 de enero está dentro de Enero, pero ya se está registrando Febrero
+        vi.setSystemTime(new Date('2026-01-15T12:00:00Z'));
+        const f = await abrir(null, { 'GET /movimientos/': { data: [{ id: 1, periodo_id: 2 }] } });
+        await waitFor(() => expect(f.lista('Periodo')).toHaveValue('2'));
     });
 
     it('al editar respeta el periodo guardado aunque la fecha sea de otro', async () => {
