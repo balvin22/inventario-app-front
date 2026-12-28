@@ -93,6 +93,24 @@ describe('despacho', () => {
         const f = await abrir();
         expect(f.cantidad('Arroz')).toHaveValue(7);
         expect(f.cantidad('Lenteja')).toHaveValue(null);
+        expect(JSON.parse(sessionStorage.getItem('despacho_1')).envio_id).toMatch(/^[0-9a-f]{32}$/);
+    });
+
+    it('al reintentar tras un corte repite el mismo envío, y cambia si ya se guardó con otros datos', async () => {
+        const respuestas = [() => { throw new Error('corte'); }, () => { throw fallo(409, 'Ya se había guardado con otros datos.'); }, () => ({ registrados: 1 })];
+        const f = await abrir({ 'POST /movimientos/despacho': () => respuestas.shift()() });
+        await f.elegirRuta();
+        await userEvent.type(f.cantidad('Arroz'), '4');
+        for (const intento of [1, 2, 3]) {
+            await waitFor(() => expect(screen.getByRole('button', { name: 'Registrar despacho' })).toBeEnabled());
+            await f.registrar();
+            await f.confirmar();
+            await waitFor(() => expect(f.enviados()).toHaveLength(intento));
+        }
+        const [primero, segundo, tercero] = f.enviados().map((e) => e.envio_id);
+        expect(primero).toMatch(/^[0-9a-f]{32}$/);
+        expect(segundo).toBe(primero);
+        expect(tercero).not.toBe(primero);
     });
 
     it('si el servidor lo rechaza, conserva las cantidades', async () => {

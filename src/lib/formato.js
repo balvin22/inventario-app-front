@@ -14,6 +14,18 @@ export const aFechaLocalInput = (valor) => {
     return fecha.toISOString().slice(0, 16);
 };
 
+/** Folio con la fecha y la hora, para que no se repita: INV-20261228-153012. */
+export const nuevoFolio = (ahora = new Date()) => {
+    const local = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60_000);
+    return `INV-${local.toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')}`;
+};
+
+/**
+ * Identifica un registro desde que se empieza a escribir. Si se corta la conexión y se vuelve a enviar,
+ * el servidor lo reconoce y no lo guarda dos veces.
+ */
+export const nuevoEnvio = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('');
+
 export const plural = (cantidad, singular, varios) => `${formatearNumero(cantidad)} ${cantidad === 1 ? singular : varios}`;
 
 /** Mensaje del servidor si es legible; si no, el indicado. */

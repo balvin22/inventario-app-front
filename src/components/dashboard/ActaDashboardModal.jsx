@@ -3,7 +3,7 @@ import { FileText, Loader2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
-import { descargarArchivo, mensajeError, plural } from '../../lib/formato';
+import { descargarArchivo, mensajeError, nuevoFolio, plural } from '../../lib/formato';
 import Campo from '../ui/Campo';
 import Modal from '../ui/Modal';
 
@@ -17,7 +17,7 @@ export default function ActaDashboardModal({ filtros, total, onClose }) {
         responsable_entrega_nombre: '', responsable_entrega_cargo: '',
         responsable_recibe_nombre: '', responsable_recibe_cargo: '',
         project_name: 'Inventario Global Consolidado',
-        folio_id: `INV-${new Date().getFullYear()}-${Math.floor(Math.random() * 1000)}`,
+        folio_id: nuevoFolio(),
     }));
     const cambiar = (e) => setDatos({ ...datos, [e.target.name]: e.target.value });
 

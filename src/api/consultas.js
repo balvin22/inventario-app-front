@@ -35,7 +35,7 @@ export function usePeriodoReciente() {
 }
 
 /** Ejecuta un cambio, avisa del resultado y actualiza lo que esté en pantalla. */
-export function useAccion(ejecutar, { exito, error, alTerminar }) {
+export function useAccion(ejecutar, { exito, error, alTerminar, alFallar }) {
     const cliente = useQueryClient();
     return useMutation({
         mutationFn: ejecutar,
@@ -44,6 +44,9 @@ export function useAccion(ejecutar, { exito, error, alTerminar }) {
             toast.success(typeof exito === 'function' ? exito(datos) : exito);
             alTerminar?.(datos);
         },
-        onError: (fallo) => toast.error(mensajeError(fallo, error)),
+        onError: (fallo) => {
+            toast.error(mensajeError(fallo, error));
+            alFallar?.(fallo);
+        },
     });
 }

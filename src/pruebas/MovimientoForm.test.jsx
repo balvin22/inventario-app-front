@@ -196,6 +196,25 @@ describe('registro', () => {
         expect(f.cantidad).toHaveValue(3);
     });
 
+    it('repite el envío al reintentar y usa otro para el siguiente registro', async () => {
+        let cortes = 1;
+        const f = await abrir(null, { 'POST /movimientos/': () => { if (cortes-- > 0) throw new Error('corte'); return {}; } });
+        await f.elegir('Periodo', 'Enero');
+        for (const intento of [1, 2, 3]) {
+            if (intento !== 2) {
+                await f.elegir('Producto', 'Arroz');
+                await userEvent.type(screen.getByLabelText('Cantidad'), '5');
+            }
+            await f.pulsar('Registrar y añadir otro');
+            await waitFor(() => expect(f.enviados('POST /movimientos/')).toHaveLength(intento));
+            await waitFor(() => expect(screen.getByRole('button', { name: 'Registrar y añadir otro' })).toBeEnabled());
+        }
+        const [primero, segundo, tercero] = f.enviados('POST /movimientos/').map((e) => e.envio_id);
+        expect(primero).toMatch(/^[0-9a-f]{32}$/);
+        expect(segundo).toBe(primero);
+        expect(tercero).not.toBe(primero);
+    });
+
     it('conserva la ruta de un movimiento aunque ya no esté en el catálogo', async () => {
         const f = await abrir({ id: 7, fecha: '2026-01-05T15:00:00Z', producto_id: 1, periodo_id: 1, cantidad: 4, tipo: 'salida', destino_tipo: 'ruta', ruta_nombre: 'Ruta Vieja' });
         expect(f.lista('Ruta de destino')).toHaveValue('Ruta Vieja');

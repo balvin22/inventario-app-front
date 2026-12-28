@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { useAccion, useDatos, usePeriodoReciente, usePeriodos, useProductosTodos, useSemanas } from '../api/consultas';
 import { CATEGORIAS } from '../lib/categorias';
-import { aFechaLocalInput, formatearNumero } from '../lib/formato';
+import { aFechaLocalInput, formatearNumero, nuevoEnvio } from '../lib/formato';
 import { casillasDe, claveEmpaque, contar, desglose, equivalencias, errorCasillas, enPlural, medidaTotal, sumarCasillas } from '../lib/unidades';
 import Casillas from './movimientos/Casillas';
 import CamposDestino from './movimientos/CamposDestino';
@@ -20,6 +20,7 @@ export default function MovimientoForm({ onClose, initialData }) {
     const periodoReciente = usePeriodoReciente();
     const selectorProducto = useRef(null);
 
+    const [envio, setEnvio] = useState(nuevoEnvio);
     const [datos, setDatos] = useState(() => ({
         fecha: aFechaLocalInput(initialData?.fecha ?? new Date()),
         producto_id: initialData?.producto_id ?? '',
@@ -73,9 +74,12 @@ export default function MovimientoForm({ onClose, initialData }) {
         {
             exito: initialData ? 'Movimiento actualizado' : 'Movimiento registrado',
             error: 'No se pudo guardar el movimiento',
+            // Ya se avisó de que se guardó con otros datos: si se insiste, es un registro distinto
+            alFallar: (fallo) => fallo.response?.status === 409 && setEnvio(nuevoEnvio()),
             alTerminar: ({ otro }) => {
                 if (!otro) return onClose();
                 // Se conservan fecha, tipo, periodo y destino para registrar varios seguidos
+                setEnvio(nuevoEnvio());
                 cambiar({ producto_id: '', casillas: {}, periodo_id: periodoId });
                 selectorProducto.current?.focus();
             },
@@ -90,6 +94,7 @@ export default function MovimientoForm({ onClose, initialData }) {
         guardado.mutate({
             otro: e.nativeEvent.submitter?.name === 'otro',
             cuerpo: {
+                ...(!initialData && { envio_id: envio }),
                 // El campo no muestra los segundos: si la fecha no cambió, se conserva la original
                 fecha: initialData && datos.fecha === aFechaLocalInput(initialData.fecha) ? initialData.fecha : new Date(datos.fecha).toISOString(),
                 producto_id: Number(datos.producto_id),

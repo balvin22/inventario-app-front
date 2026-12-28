@@ -6,7 +6,7 @@ import api from '../api/axios';
 import { useAccion, useDatos, usePeriodoReciente, usePeriodos, useProductosTodos, useSemanas } from '../api/consultas';
 import { useAuth } from '../context/AuthContext';
 import { CATEGORIAS } from '../lib/categorias';
-import { aFechaLocalInput, formatearNumero, plural } from '../lib/formato';
+import { aFechaLocalInput, formatearNumero, nuevoEnvio, plural } from '../lib/formato';
 import { claveSueltas, contar, desglose, equivalencias, errorCasillas, hayEscrito, medidaTotal, redondear, sumarCasillas } from '../lib/unidades';
 import { useBorrador } from '../lib/useBorrador';
 import Casillas from '../components/movimientos/Casillas';
@@ -19,7 +19,7 @@ import { useConfirmar } from '../components/ui/ConfirmarContext';
 
 const vacio = () => ({
     fecha: aFechaLocalInput(new Date()), periodo_id: null, semana_id: '',
-    destino_tipo: 'ruta', ruta_nombre: '', nota_terceros: '', cantidades: {}, // { idProducto: casillas }
+    destino_tipo: 'ruta', ruta_nombre: '', nota_terceros: '', envio_id: nuevoEnvio(), cantidades: {}, // { idProducto: casillas }
 });
 // Los borradores de la versión anterior guardaban un solo número por producto
 const casillasDeProducto = (datos, id) => {
@@ -112,6 +112,8 @@ export default function Despacho() {
     const guardado = useAccion((cuerpo) => api.post('/movimientos/despacho', cuerpo), {
         exito: (cuerpo) => `Despacho registrado: ${plural(cuerpo.items.length, 'producto', 'productos')}`,
         error: 'No se pudo registrar el despacho',
+        // Ya se avisó de que se guardó con otros datos: si se insiste, es un despacho distinto
+        alFallar: (fallo) => fallo.response?.status === 409 && cambiar({ envio_id: nuevoEnvio() }),
         alTerminar: () => {
             descartar();
             navegar('/movimientos');
@@ -135,6 +137,7 @@ export default function Despacho() {
         });
         if (!seguir) return;
         guardado.mutate({
+            envio_id: datos.envio_id,
             fecha: new Date(datos.fecha).toISOString(),
             periodo_id: Number(periodoId),
             semana_id: datos.semana_id ? Number(datos.semana_id) : null,

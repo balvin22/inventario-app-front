@@ -15,7 +15,7 @@ const leer = (clave) => {
 export function useBorrador(clave, inicial, hayAlgo) {
     const [guardado] = useState(() => leer(clave));
     const [recuperado, setRecuperado] = useState(Boolean(guardado));
-    const [datos, setDatos] = useState(() => guardado ?? inicial());
+    const [datos, setDatos] = useState(() => ({ ...inicial(), ...guardado }));
 
     useEffect(() => {
         if (hayAlgo(datos)) sessionStorage.setItem(clave, JSON.stringify(datos));
