@@ -63,7 +63,7 @@ export function usePeriodos() {
             await api.delete(`/periodos/${id}`); 
             toast.success('Eliminado'); 
             cargarPeriodos(); 
-        } catch { toast.error('Error eliminando'); }
+        } catch (error) { toast.error(error.response?.data?.detail || 'Error eliminando'); }
     };
 
     // --- CRUD Semanas ---
@@ -103,7 +103,7 @@ export function usePeriodos() {
             // Recargar
             const res = await api.get(`/periodos/${expanded}/semanas`); 
             setSemanas(res.data); 
-        } catch { toast.error('Error eliminando'); }
+        } catch (error) { toast.error(error.response?.data?.detail || 'Error eliminando'); }
     };
 
     return {

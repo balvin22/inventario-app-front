@@ -1,6 +1,8 @@
 import { Loader2, Package, Wheat, Image as ImageIcon, Sparkles, Pencil, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 
 export default function ProductTable({ productos, loading, page, setPage, totalPages, onEdit, onDelete }) {
+    // Sin permisos de edición no se muestra la columna de acciones
+    const conAcciones = Boolean(onEdit && onDelete);
 
     const getCatStyle = (cat) => {
         switch(cat) {
@@ -20,7 +22,7 @@ export default function ProductTable({ productos, loading, page, setPage, totalP
                             <th className="px-6 py-4 font-semibold text-slate-600 text-xs uppercase whitespace-nowrap">Producto</th>
                             <th className="px-6 py-4 font-semibold text-slate-600 text-xs uppercase whitespace-nowrap">Categoría</th>
                             <th className="px-6 py-4 font-semibold text-slate-600 text-xs uppercase whitespace-nowrap w-full">Descripción</th>
-                            <th className="px-6 py-4 text-right font-semibold text-slate-600 text-xs uppercase whitespace-nowrap w-24">Acciones</th>
+                            {conAcciones && <th className="px-6 py-4 text-right font-semibold text-slate-600 text-xs uppercase whitespace-nowrap w-24">Acciones</th>}
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -58,7 +60,7 @@ export default function ProductTable({ productos, loading, page, setPage, totalP
                                         <td className="px-6 py-4 text-slate-500 text-sm truncate max-w-xs min-w-[200px]" title={prod.descripcion}>
                                             {prod.descripcion || <span className="text-slate-300 italic">Sin descripción</span>}
                                         </td>
-                                        <td className="px-6 py-4 text-right whitespace-nowrap">
+                                        {conAcciones && <td className="px-6 py-4 text-right whitespace-nowrap">
                                             <div className="flex justify-end gap-1">
                                                 <button onClick={() => onEdit(prod)} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all active:scale-95" title="Editar">
                                                     <Pencil size={18} />
@@ -68,7 +70,7 @@ export default function ProductTable({ productos, loading, page, setPage, totalP
                                                     <Trash2 size={18} />
                                                 </button>
                                             </div>
-                                        </td>
+                                        </td>}
                                     </tr>
                                 );
                             })

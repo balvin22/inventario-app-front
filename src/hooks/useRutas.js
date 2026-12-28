@@ -43,8 +43,9 @@ export function useRutas() {
             }
             setShowModal(false); 
             cargarRutas();
-        } catch { 
-            toast.error('Error guardando ruta'); 
+        } catch (error) { 
+            const detail = error.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Error guardando ruta'); 
         }
     };
 

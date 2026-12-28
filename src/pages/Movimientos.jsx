@@ -8,8 +8,10 @@ import MovimientosTable from '../components/movimientos/MovimientosTable';
 
 // Hook de Lógica
 import { useMovimientos } from '../hooks/useMovimientos';
+import { useAuth } from '../context/AuthContext';
 
 export default function Movimientos() {
+    const { esAdmin } = useAuth();
     const {
         // Datos
         movimientos, periodos, rutas, semanasOptions, totalRecords,
@@ -69,7 +71,7 @@ export default function Movimientos() {
                 loading={loading}
                 page={page} setPage={setPage} totalPages={totalPages}
                 onEdit={handleEditar}
-                onDelete={handleEliminar}
+                onDelete={esAdmin ? handleEliminar : undefined}
                 getProdName={getProdName}
                 getPeriodoName={getPeriodoName}
             />

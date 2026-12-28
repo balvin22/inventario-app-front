@@ -113,7 +113,7 @@ export function useProductos() {
             cargarProductos();
             cargarStats();
         } catch (error) {
-            toast.error("No se puede eliminar");
+            toast.error(error.response?.data?.detail || "No se puede eliminar");
         }
     };
 

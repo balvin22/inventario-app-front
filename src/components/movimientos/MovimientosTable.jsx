@@ -96,6 +96,7 @@ export default function MovimientosTable({
                                                 )}
                                             </div>
                                         )}
+                                        {m.usuario_nombre && <p className="text-xs text-slate-400 mt-1">Registró: {m.usuario_nombre}</p>}
                                     </td>
 
                                     {/* Acciones */}
@@ -104,10 +105,10 @@ export default function MovimientosTable({
                                             <button onClick={() => onEdit(m)} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all active:scale-95" title="Editar">
                                                 <Edit2 size={18} />
                                             </button>
-                                            <div className="w-px h-4 bg-slate-200 mx-1"></div>
+                                            {onDelete && <><div className="w-px h-4 bg-slate-200 mx-1"></div>
                                             <button onClick={() => onDelete(m.id)} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all active:scale-95" title="Eliminar">
                                                 <Trash2 size={18} />
-                                            </button>
+                                            </button></>}
                                         </div>
                                     </td>
                                 </tr>
