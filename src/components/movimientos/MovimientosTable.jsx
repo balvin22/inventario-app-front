@@ -96,6 +96,7 @@ export default function MovimientosTable({
                                                 )}
                                             </div>
                                         )}
+                                        {m.usuario_nombre && <p className="text-xs text-slate-400 mt-1">Registró: {m.usuario_nombre}</p>}
                                     </td>
 
                                     {/* Acciones */}
@@ -104,10 +105,10 @@ export default function MovimientosTable({
                                             <button onClick={() => onEdit(m)} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all active:scale-95" title="Editar">
                                                 <Edit2 size={18} />
                                             </button>
-                                            <div className="w-px h-4 bg-slate-200 mx-1"></div>
+                                            {onDelete && <><div className="w-px h-4 bg-slate-200 mx-1"></div>
                                             <button onClick={() => onDelete(m.id)} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all active:scale-95" title="Eliminar">
                                                 <Trash2 size={18} />
-                                            </button>
+                                            </button></>}
                                         </div>
                                     </td>
                                 </tr>
@@ -120,7 +121,7 @@ export default function MovimientosTable({
             {/* PAGINACIÓN */}
             <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500">
                 <div>
-                    Página <span className="font-bold text-slate-700">{page}</span> de <span className="font-bold text-slate-700">{totalPages}</span>
+                    Página <span className="font-bold text-slate-700">{page}</span> de <span className="font-bold text-slate-700">{Math.max(1, totalPages)}</span>
                 </div>
                 
                 <div className="flex items-center gap-2">
@@ -133,7 +134,7 @@ export default function MovimientosTable({
                     </button>
                     <button 
                         onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                        disabled={page === totalPages || loading}
+                        disabled={page >= totalPages || loading}
                         className="flex items-center gap-1 px-4 py-2 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium shadow-sm"
                     >
                         Siguiente <ChevronRight size={16} />

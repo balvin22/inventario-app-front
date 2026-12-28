@@ -1,7 +1,14 @@
 import { useState, useEffect } from 'react';
-import { Save, X, Loader2, Calendar } from 'lucide-react'; // <--- Importamos Calendar
+import { Save, X, Loader2, Calendar, AlertTriangle } from 'lucide-react';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
+
+// Convierte una fecha a hora local en el formato de datetime-local (YYYY-MM-DDTHH:mm)
+const aFechaLocalInput = (valor) => {
+    const fecha = new Date(valor);
+    fecha.setMinutes(fecha.getMinutes() - fecha.getTimezoneOffset());
+    return fecha.toISOString().slice(0, 16);
+};
 
 export default function MovimientoForm({ onClose, onSuccess, initialData }) {
     const [productos, setProductos] = useState([]);
@@ -9,6 +16,7 @@ export default function MovimientoForm({ onClose, onSuccess, initialData }) {
     const [semanas, setSemanas] = useState([]);
     const [rutas, setRutas] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [stock, setStock] = useState({ productoId: null, valor: 0 });
 
     const [formData, setFormData] = useState({
         fecha: '', // <--- NUEVO: Estado para la fecha
@@ -47,9 +55,7 @@ export default function MovimientoForm({ onClose, onSuccess, initialData }) {
     // 2. CARGAR DATOS SI ES EDICIÓN
     useEffect(() => {
         if (initialData) {
-            // <--- NUEVO: Formatear fecha para datetime-local (YYYY-MM-DDTHH:mm)
-            // slice(0, 16) recorta los segundos y zona horaria
-            const fechaFormateada = new Date(initialData.fecha).toISOString().slice(0, 16);
+            const fechaFormateada = aFechaLocalInput(initialData.fecha);
 
             setFormData({
                 fecha: fechaFormateada, // <--- Asignamos la fecha formateada
@@ -70,20 +76,32 @@ export default function MovimientoForm({ onClose, onSuccess, initialData }) {
             }
         } else {
             // <--- NUEVO: Si es registro nuevo, asignar fecha actual local
-            const ahora = new Date();
-            // Ajuste manual de zona horaria para que toISOString de la hora local correcta
-            ahora.setMinutes(ahora.getMinutes() - ahora.getTimezoneOffset());
-            
             setFormData(prev => ({ 
                 ...prev, 
-                fecha: ahora.toISOString().slice(0, 16) 
+                fecha: aFechaLocalInput(new Date())
             }));
         }
     }, [initialData]);
 
+    // 3. STOCK DISPONIBLE (solo para advertir en las salidas; no bloquea el registro)
+    const productoSalida = formData.tipo === 'salida' ? formData.producto_id : '';
+    const movimientoId = initialData?.id;
+    useEffect(() => {
+        if (!productoSalida) return;
+        let vigente = true;
+        api.get(`/productos/${productoSalida}/stock`, { params: { excluir_movimiento_id: movimientoId } })
+            .then(res => { if (vigente) setStock({ productoId: productoSalida, valor: res.data.stock_actual }); })
+            .catch(error => console.error('No se pudo consultar el stock', error));
+        return () => { vigente = false; };
+    }, [productoSalida, movimientoId]);
+
+    const stockConocido = productoSalida !== '' && stock.productoId === productoSalida;
+    const superaStock = stockConocido && parseFloat(formData.cantidad) > stock.valor;
+
     const handlePeriodoChange = (e) => {
         const pid = e.target.value;
-        setFormData({ ...formData, periodo_id: pid });
+        // La semana elegida pertenece al periodo anterior
+        setFormData({ ...formData, periodo_id: pid, semana_id: '' });
         if (pid) {
             api.get(`/periodos/${pid}/semanas`)
                 .then(res => setSemanas(res.data))
@@ -93,10 +111,11 @@ export default function MovimientoForm({ onClose, onSuccess, initialData }) {
         }
     };
 
-    const isGaleria = () => {
-        const prod = productos.find(p => p.id === parseInt(formData.producto_id));
-        return prod?.categoria === 'galeria';
-    };
+    // Galería y aseo se controlan por semana
+    const categoria = productos.find(p => p.id === parseInt(formData.producto_id))?.categoria;
+    const usaSemana = () => ['galeria', 'aseo'].includes(categoria);
+    // En aseo solo es obligatoria si el periodo tiene semanas creadas
+    const semanaObligatoria = formData.tipo === 'entrada' && (categoria === 'galeria' || semanas.length > 0);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -113,7 +132,7 @@ export default function MovimientoForm({ onClose, onSuccess, initialData }) {
                 semana_id: formData.semana_id ? parseInt(formData.semana_id) : null
             };
             
-            if (!isGaleria()) payload.semana_id = null;
+            if (!usaSemana()) payload.semana_id = null;
             
             if (payload.tipo === 'entrada') {
                 payload.destino_tipo = null;
@@ -139,7 +158,7 @@ export default function MovimientoForm({ onClose, onSuccess, initialData }) {
             let msg = "Error al guardar";
             const detail = error.response?.data?.detail;
             if (Array.isArray(detail)) {
-                msg = detail[0].msg;
+                msg = detail[0].msg.replace('Value error, ', '');
             } else if (typeof detail === 'string') {
                 msg = detail;
             }
@@ -213,11 +232,21 @@ export default function MovimientoForm({ onClose, onSuccess, initialData }) {
                         <input 
                             type="number" 
                             step="0.01"
+                            min="0.01"
                             className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-100 outline-none"
                             value={formData.cantidad}
                             onChange={e => setFormData({...formData, cantidad: e.target.value})}
                             required
                         />
+                        {stockConocido && !superaStock && (
+                            <p className="text-xs text-slate-500 mt-1">Stock disponible: {stock.valor}</p>
+                        )}
+                        {superaStock && (
+                            <p role="status" className="flex items-start gap-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2">
+                                <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+                                <span>La salida supera el stock disponible ({stock.valor}). Puedes registrarla de todos modos.</span>
+                            </p>
+                        )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl border border-slate-100">
@@ -236,16 +265,16 @@ export default function MovimientoForm({ onClose, onSuccess, initialData }) {
                             </select>
                         </div>
 
-                        {isGaleria() && (
+                        {usaSemana() && (
                             <div>
                                 <label className="block text-sm font-medium text-slate-600 mb-1">Semana</label>
                                 <select 
                                     className="w-full p-2 border rounded-lg bg-white outline-none"
                                     value={formData.semana_id}
                                     onChange={e => setFormData({...formData, semana_id: e.target.value})}
-                                    required={formData.tipo === 'entrada'}
+                                    required={semanaObligatoria}
                                 >
-                                    <option value="">Seleccionar...</option>
+                                    <option value="">{formData.periodo_id && semanas.length === 0 ? 'Sin semanas creadas' : 'Seleccionar...'}</option>
                                     {semanas.map(s => (
                                         <option key={s.id} value={s.id}>Semana {s.numero}</option>
                                     ))}

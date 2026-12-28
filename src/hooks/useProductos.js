@@ -38,7 +38,7 @@ export function useProductos() {
             const res = await api.get('/productos/stats');
             setStats(res.data);
         } catch (error) {
-            console.error("Error cargando stats");
+            console.error("Error cargando stats", error);
         }
     };
 
@@ -56,7 +56,7 @@ export function useProductos() {
             const res = await api.get('/productos/', { params });
             setProductos(res.data.data);
             setTotalPages(res.data.total_pages);
-        } catch (error) {
+        } catch {
             toast.error("Error cargando lista");
         } finally {
             setLoading(false);
@@ -100,7 +100,7 @@ export function useProductos() {
             setShowModal(false);
             cargarProductos();
             cargarStats();
-        } catch (error) {
+        } catch {
             toast.error("Error al guardar");
         }
     };
@@ -113,7 +113,7 @@ export function useProductos() {
             cargarProductos();
             cargarStats();
         } catch (error) {
-            toast.error("No se puede eliminar");
+            toast.error(error.response?.data?.detail || "No se puede eliminar");
         }
     };
 

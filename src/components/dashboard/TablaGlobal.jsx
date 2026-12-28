@@ -91,7 +91,7 @@ export default function TablaGlobal({ header, data, onPeriodoClick, page, totalP
                 {/* FOOTER PAGINACIÓN */}
                 <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex justify-between items-center">
                     <span className="text-xs text-slate-500 font-medium">
-                        Página <span className="text-slate-800 font-bold">{page}</span> de <span className="text-slate-800 font-bold">{totalPages}</span>
+                        Página <span className="text-slate-800 font-bold">{page}</span> de <span className="text-slate-800 font-bold">{Math.max(1, totalPages)}</span>
                     </span>
                     <div className="flex gap-2">
                         <button 
@@ -103,7 +103,7 @@ export default function TablaGlobal({ header, data, onPeriodoClick, page, totalP
                         </button>
                         <button 
                             onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                            disabled={page === totalPages || loading}
+                            disabled={page >= totalPages || loading}
                             className="p-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-slate-600 transition-colors shadow-sm"
                         >
                             <ChevronRight size={16} />

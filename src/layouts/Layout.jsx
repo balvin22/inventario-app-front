@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, ArrowLeftRight, Settings, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Package, ArrowLeftRight, Settings, Menu, X, LogOut } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 const SidebarItem = ({ to, icon: Icon, label, onClick }) => {
     const location = useLocation();
@@ -23,6 +24,7 @@ const SidebarItem = ({ to, icon: Icon, label, onClick }) => {
 };
 
 export default function Layout() {
+    const { usuario, esAdmin, cerrarSesion } = useAuth();
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
     return (
@@ -60,7 +62,16 @@ export default function Layout() {
                 </nav>
 
                 <div className="mt-auto">
-                    <SidebarItem to="/configuracion" icon={Settings} label="Configuración" onClick={() => setIsMobileMenuOpen(false)} />
+                    {esAdmin && <SidebarItem to="/configuracion" icon={Settings} label="Configuración" onClick={() => setIsMobileMenuOpen(false)} />}
+                    <div className="flex items-center justify-between gap-2 mt-2 pt-3 px-4 border-t border-slate-200">
+                        <div className="min-w-0">
+                            <p className="text-sm font-semibold text-slate-700 truncate">{usuario.nombre}</p>
+                            <p className="text-xs text-slate-500">{esAdmin ? 'Administrador' : 'Operador'}</p>
+                        </div>
+                        <button onClick={cerrarSesion} title="Cerrar sesión" className="p-2 text-slate-400 hover:text-red-600 hover:bg-white rounded-lg transition-colors">
+                            <LogOut size={18} />
+                        </button>
+                    </div>
                 </div>
             </aside>
 

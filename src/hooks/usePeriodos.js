@@ -11,12 +11,9 @@ export function usePeriodos() {
     const [modalPeriodo, setModalPeriodo] = useState({ show: false, editId: null, data: { nombre: '', fecha_inicio: '', fecha_fin: '' } });
     const [modalSemana, setModalSemana] = useState({ show: false, periodoId: null, editId: null, data: { numero: '', fecha_inicio: '', fecha_fin: '' } });
 
-    const cargarPeriodos = async () => { 
-        try {
-            const res = await api.get('/periodos/'); 
-            setPeriodos(res.data); 
-        } catch (error) { console.error(error); }
-    };
+    const cargarPeriodos = () => api.get('/periodos/')
+        .then((res) => setPeriodos(res.data))
+        .catch((error) => console.error(error));
     
     useEffect(() => { cargarPeriodos(); }, []);
 
@@ -63,7 +60,7 @@ export function usePeriodos() {
             await api.delete(`/periodos/${id}`); 
             toast.success('Eliminado'); 
             cargarPeriodos(); 
-        } catch { toast.error('Error eliminando'); }
+        } catch (error) { toast.error(error.response?.data?.detail || 'Error eliminando'); }
     };
 
     // --- CRUD Semanas ---
@@ -103,7 +100,7 @@ export function usePeriodos() {
             // Recargar
             const res = await api.get(`/periodos/${expanded}/semanas`); 
             setSemanas(res.data); 
-        } catch { toast.error('Error eliminando'); }
+        } catch (error) { toast.error(error.response?.data?.detail || 'Error eliminando'); }
     };
 
     return {

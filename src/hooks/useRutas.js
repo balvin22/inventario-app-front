@@ -8,14 +8,9 @@ export function useRutas() {
     const [formData, setFormData] = useState({ nombre: '', descripcion: '' });
     const [editingId, setEditingId] = useState(null);
 
-    const cargarRutas = async () => { 
-        try {
-            const res = await api.get('/rutas/'); 
-            setRutas(res.data); 
-        } catch (error) {
-            console.error(error);
-        }
-    };
+    const cargarRutas = () => api.get('/rutas/')
+        .then((res) => setRutas(res.data))
+        .catch((error) => console.error(error));
     
     useEffect(() => { cargarRutas(); }, []);
 
@@ -43,8 +38,9 @@ export function useRutas() {
             }
             setShowModal(false); 
             cargarRutas();
-        } catch { 
-            toast.error('Error guardando ruta'); 
+        } catch (error) { 
+            const detail = error.response?.data?.detail;
+            toast.error(typeof detail === 'string' ? detail : 'Error guardando ruta'); 
         }
     };
 

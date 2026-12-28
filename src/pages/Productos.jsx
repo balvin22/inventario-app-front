@@ -9,8 +9,10 @@ import ProductForm from '../components/productos/ProductForm';
 
 // Hook de Lógica
 import { useProductos } from '../hooks/useProductos';
+import { useAuth } from '../context/AuthContext';
 
 export default function Productos() {
+    const { esAdmin } = useAuth();
     // Extraemos todo lo necesario del Hook
     const {
         productos, stats, loading,
@@ -33,12 +35,12 @@ export default function Productos() {
                     <h2 className="text-2xl font-bold text-slate-800 tracking-tight">Inventario</h2>
                     <p className="text-slate-500">Gestiona el catálogo maestro.</p>
                 </div>
-                <button 
+                {esAdmin && <button 
                     onClick={abrirModalCrear} 
                     className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-xl flex justify-center items-center gap-2 transition-all shadow-lg shadow-blue-200 font-medium active:scale-95"
                 >
                     <Plus size={20} /> Nuevo Producto
-                </button>
+                </button>}
             </div>
 
             {/* TARJETAS DE ESTADÍSTICAS Y FILTROS */}
@@ -76,8 +78,8 @@ export default function Productos() {
                 page={page}
                 setPage={setPage}
                 totalPages={totalPages}
-                onEdit={abrirModalEditar}
-                onDelete={eliminarProducto}
+                onEdit={esAdmin ? abrirModalEditar : undefined}
+                onDelete={esAdmin ? eliminarProducto : undefined}
             />
 
             {/* MODAL */}
