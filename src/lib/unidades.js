@@ -49,6 +49,18 @@ export function enEmpaques(total, empaques, unidad) {
 /** El desglose de un total: como se contó o, si se escribió todo en unidades, a cuántos empaques equivale. */
 export const desglose = (total, contados, { empaques, unidad }) => (contados ? detalleConteo(total, contados, unidad) : enEmpaques(total, empaques, unidad));
 
+/** Un saldo dicho en empaques y en peso o volumen. En negativo, lo que hace falta: ['Faltan 3 cajas × 24 + 5 bolsas', '38,5 kg']. */
+export function equivalencias(saldo, producto) {
+    const total = redondear(Math.abs(saldo));
+    if (!(total > 0.0001)) return [];
+    const falta = saldo < 0;
+    // Si no llega a un empaque, lo que falta se dice en unidades
+    const enUnidades = falta && (producto.unidad || producto.empaques) ? contar(total, producto.unidad) : '';
+    const partes = [enEmpaques(total, producto.empaques, producto.unidad) || enUnidades, medidaTotal(total, producto)].filter(Boolean);
+    if (falta && partes.length) partes[0] = `${partes[0].startsWith('1 ') ? 'Falta' : 'Faltan'} ${partes[0]}`;
+    return partes;
+}
+
 // --- Casillas de cantidad: una por empaque y otra para las sueltas ---
 export const claveSueltas = 'sueltas';
 const capital = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);

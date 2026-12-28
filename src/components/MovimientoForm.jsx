@@ -5,7 +5,7 @@ import api from '../api/axios';
 import { useAccion, useDatos, usePeriodoReciente, usePeriodos, useProductosTodos, useSemanas } from '../api/consultas';
 import { CATEGORIAS } from '../lib/categorias';
 import { aFechaLocalInput, formatearNumero } from '../lib/formato';
-import { casillasDe, claveEmpaque, contar, desglose, errorCasillas, enPlural, medidaTotal, sumarCasillas } from '../lib/unidades';
+import { casillasDe, claveEmpaque, contar, desglose, equivalencias, errorCasillas, enPlural, medidaTotal, sumarCasillas } from '../lib/unidades';
 import Casillas from './movimientos/Casillas';
 import CamposDestino from './movimientos/CamposDestino';
 import Campo from './ui/Campo';
@@ -64,6 +64,8 @@ export default function MovimientoForm({ onClose, initialData }) {
         { enabled: Boolean(datos.producto_id), staleTime: 0 });
     const disponible = datos.producto_id ? stock?.stock_actual : undefined;
     const queda = disponible + (esSalida ? -total : total);
+    const final = total > 0 ? queda : disponible;
+    const faltante = final < 0 ? equivalencias(final, producto ?? {}).join(' · ') : '';
     const superaStock = esSalida && total > 0 && total > disponible;
 
     const guardado = useAccion(
@@ -141,6 +143,7 @@ export default function MovimientoForm({ onClose, initialData }) {
                                 {total > 0 && <dd>Quedarán {formatearNumero(queda)}</dd>}
                             </div>
                         )}
+                        {faltante && <div className="text-red-700"><dt className="sr-only">Para llegar a cero</dt><dd>{faltante}</dd></div>}
                     </dl>
                 )}
                 {superaStock && (
