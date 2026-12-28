@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MovimientoForm from '../components/MovimientoForm';
 import ProductForm from '../components/productos/ProductForm';
 import Despacho from '../pages/Despacho';
 import { AuthContext } from '../context/AuthContext';
-import { enEmpaques, leerDescripcion, medidaTotal, presentacion } from '../lib/unidades';
+import { enEmpaques, errorCasillas, etiquetaSueltas, leerDescripcion, medidaTotal, presentacion } from '../lib/unidades';
 import { dibujar, simularServidor } from './servidorFalso';
 
 const LECHE = { id: 1, nombre: 'Leche', categoria: 'grano', unidad: 'bolsa', contenido: 500, contenido_medida: 'g', empaques: [{ nombre: 'caja', unidades: 24 }, { nombre: 'caja', unidades: 12 }] };
@@ -47,7 +47,7 @@ describe('registrar por empaques', () => {
         simularServidor({
             'GET /productos/': { data: [LECHE, { id: 2, nombre: 'Sal', categoria: 'grano' }] },
             'GET /periodos/': [{ id: 1, nombre: 'Enero' }], 'GET /periodos/1/semanas': [], 'GET /rutas/': [{ id: 1, nombre: 'Norte' }],
-            'GET /movimientos/': { data: [{ id: 9, periodo_id: 1 }] }, 'GET /productos/stock': { 1: 100 },
+            'GET /movimientos/': { data: [{ id: 9, periodo_id: 1 }] }, 'GET /productos/stock': { 1: 100 }, 'GET /productos/1/stock': { stock_actual: 100 }, 'GET /productos/2/stock': { stock_actual: 0 },
             'POST /movimientos/': guardar, 'PATCH /movimientos/7': guardar, 'POST /movimientos/despacho': guardar,
         });
         if (initialData !== 'despacho') dibujar(<MovimientoForm initialData={initialData} onClose={vi.fn()} />);
@@ -57,48 +57,93 @@ describe('registrar por empaques', () => {
     };
     const guardar = (nombre) => userEvent.click(screen.getByRole('button', { name: nombre }));
 
-    it('suma cajas y sueltas, y guarda cómo se contó', async () => {
-        const enviados = await abrir(null);
+    const escribir = (etiqueta, valor) => userEvent.type(screen.getByLabelText(etiqueta), valor);
+    const elegir = async (nombre) => {
         await screen.findByRole('option', { name: 'Leche' });
-        await userEvent.selectOptions(screen.getByLabelText('Producto'), 'Leche');
-        await userEvent.selectOptions(screen.getByLabelText('Contada en'), 'caja × 24');
-        await userEvent.type(screen.getByLabelText('Cantidad'), '10');
-        await userEvent.type(screen.getByLabelText('Más sueltas'), '5');
-        expect(screen.getByText('245 bolsas').parentElement).toHaveTextContent('Total: 245 bolsas (122,5 kg)');
+        await userEvent.selectOptions(screen.getByLabelText('Producto'), nombre);
+    };
+
+    it.each(['Entrada', 'Salida'])('%s: combina empaques distintos y sueltas, y muestra el total', async (tipo) => {
+        const enviados = await abrir(null);
+        await userEvent.click(screen.getByLabelText(tipo));
+        await elegir('Leche');
+        if (tipo === 'Salida') await userEvent.selectOptions(await screen.findByLabelText('Ruta de destino'), 'Norte');
+        await escribir('Cajas × 24', '2');
+        await escribir('Cajas × 12', '1');
+        await escribir('Bolsas sueltas', '5');
+        expect(screen.getByText('2 cajas × 24 + 1 caja × 12 + 5 bolsas')).toBeInTheDocument();
+        expect(screen.getByText('65 bolsas').parentElement).toHaveTextContent('65 bolsas (32,5 kg)');
+        expect(await screen.findByText(tipo === 'Salida' ? 'Quedarán 35' : 'Quedarán 165')).toBeInTheDocument();
         await guardar('Registrar');
-        await waitFor(() => expect(enviados[0]).toMatchObject({ cantidad: 245, empaque_nombre: 'caja', empaque_unidades: 24, empaque_cantidad: 10 }));
+        await waitFor(() => expect(enviados[0]).toMatchObject({
+            cantidad: 65, empaques: [{ nombre: 'caja', unidades: 24, cantidad: 2 }, { nombre: 'caja', unidades: 12, cantidad: 1 }],
+        }));
     });
 
-    it('al cambiar de producto no arrastra el empaque', async () => {
+    it('admite solo sueltas y rechaza todo vacío o en cero', async () => {
         const enviados = await abrir(null);
-        await screen.findByRole('option', { name: 'Leche' });
-        await userEvent.selectOptions(screen.getByLabelText('Producto'), 'Leche');
-        await userEvent.selectOptions(screen.getByLabelText('Contada en'), 'caja × 24');
-        await userEvent.selectOptions(screen.getByLabelText('Producto'), 'Sal');
-        expect(screen.queryByLabelText('Contada en')).not.toBeInTheDocument();
-        await userEvent.type(screen.getByLabelText('Cantidad'), '10');
+        await elegir('Leche');
         await guardar('Registrar');
-        await waitFor(() => expect(enviados[0]).toMatchObject({ cantidad: 10, empaque_nombre: null, empaque_unidades: null, empaque_cantidad: null }));
+        await escribir('Cajas × 24', '0');
+        await guardar('Registrar');
+        expect(enviados).toHaveLength(0);
+        await escribir('Bolsas sueltas', '30');
+        // Al escribir solo sueltas, enseña a cuántos empaques equivalen
+        expect(screen.getByText('1 caja × 24 + 6 bolsas')).toBeInTheDocument();
+        await guardar('Registrar');
+        await waitFor(() => expect(enviados[0]).toMatchObject({ cantidad: 30, empaques: null }));
+    });
+
+    it('al cambiar de producto no arrastra lo escrito', async () => {
+        const enviados = await abrir(null);
+        await elegir('Leche');
+        await escribir('Cajas × 24', '2');
+        await elegir('Sal');
+        expect(screen.queryByLabelText('Cajas × 24')).not.toBeInTheDocument();
+        expect(screen.getByLabelText('Cantidad')).toHaveValue(null);
+        await escribir('Cantidad', '10');
+        await guardar('Registrar');
+        await waitFor(() => expect(enviados[0]).toMatchObject({ cantidad: 10, empaques: null }));
     });
 
     it('al editar conserva un empaque que el producto ya no tiene', async () => {
-        const enviados = await abrir({ id: 7, fecha: '2026-01-05T15:00:42Z', producto_id: 1, periodo_id: 1, tipo: 'entrada', cantidad: 203, empaque_nombre: 'caja', empaque_unidades: 20, empaque_cantidad: 10 });
-        await waitFor(() => expect(screen.getByLabelText('Contada en')).toHaveValue('caja|20'));
-        expect(screen.getByLabelText('Más sueltas')).toHaveValue(3);
+        const empaques = [{ nombre: 'caja', unidades: 20, cantidad: 10 }];
+        const enviados = await abrir({ id: 7, fecha: '2026-01-05T15:00:42Z', producto_id: 1, periodo_id: 1, tipo: 'entrada', cantidad: 203, empaques });
+        expect(await screen.findByLabelText('Cajas × 20')).toHaveValue(10);
+        await waitFor(() => expect(screen.getByLabelText('Bolsas sueltas')).toHaveValue(3));
+        expect(screen.getByLabelText('Cajas × 24')).toHaveValue(null);
         await guardar('Guardar cambios');
-        await waitFor(() => expect(enviados[0]).toMatchObject({ cantidad: 203, empaque_unidades: 20, empaque_cantidad: 10 }));
+        await waitFor(() => expect(enviados[0]).toMatchObject({ cantidad: 203, empaques }));
     });
 
-    it('en el despacho compara el total con el stock', async () => {
+    it('en el despacho cada producto admite empaques y sueltas', async () => {
         sessionStorage.clear();
         const enviados = await abrir('despacho');
         await userEvent.selectOptions(await screen.findByLabelText('Ruta de destino'), 'Norte');
-        await userEvent.type(await screen.findByRole('spinbutton', { name: /Leche/ }), '5');
-        await userEvent.selectOptions(screen.getByLabelText('Leche: contar en'), 'caja × 24');
-        expect(screen.getByText('Stock 100 bolsas · salen 120 · quedarán −20')).toBeInTheDocument();
+        await userEvent.type(await screen.findByLabelText('Leche: Cajas × 24'), '4{Enter}');
+        expect(screen.getByLabelText('Leche: Cajas × 12')).toHaveFocus();
+        await escribir('Leche: Bolsas sueltas', '7');
+        expect(screen.getByText(/^Stock 100 bolsas/)).toHaveTextContent('Stock 100 bolsas · salen 103 · quedarán −3');
         await guardar('Registrar despacho');
+        expect(within(screen.getByRole('dialog')).getByRole('listitem')).toHaveTextContent('Leche4 cajas × 24 + 7 bolsas103 bolsas');
         await guardar('Registrar');
-        await waitFor(() => expect(enviados[0].items).toEqual([{ producto_id: 1, cantidad: 120, empaque_nombre: 'caja', empaque_unidades: 24, empaque_cantidad: 5 }]));
+        await waitFor(() => expect(enviados[0].items).toEqual([{ producto_id: 1, cantidad: 103, empaques: [{ nombre: 'caja', unidades: 24, cantidad: 4 }] }]));
+    });
+
+    it('explica que los empaques se cuentan enteros, aunque el producto esté oculto por la búsqueda', () => {
+        const con = (valores) => errorCasillas(LECHE.empaques, valores);
+        expect(con({ 'caja|24': '2.5' })).toMatch('enteros');
+        expect(con({ 'caja|24': '2', sueltas: '-1' })).toMatch('mayor que cero');
+        expect(con({ sueltas: '0' })).toMatch('mayor que cero');
+        expect(con({ 'caja|24': '2' })).toBe('');
+    });
+
+    it('nombra las sueltas según la unidad', () => {
+        expect(etiquetaSueltas({ unidad: 'libra' }, true)).toBe('Libras sueltas');
+        expect(etiquetaSueltas({ unidad: 'paquete' }, true)).toBe('Paquetes sueltos');
+        expect(etiquetaSueltas({}, true)).toBe('Unidades sueltas');
+        expect(etiquetaSueltas({ unidad: 'libra' }, false)).toBe('Cantidad (libras)');
+        expect(etiquetaSueltas({}, false)).toBe('Cantidad');
     });
 });
 

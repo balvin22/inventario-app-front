@@ -30,13 +30,51 @@ export function medidaTotal(n, { contenido, contenido_medida: medida }) {
     return `${formatearNumero(total)} ${medida}`;
 }
 
+/** Lo contado, por partes: «10 cajas × 24 + 5 cajas × 12 + 3 bolsas». */
+export function detalleConteo(total, contados, unidad) {
+    const sueltas = redondear(total - (contados ?? []).reduce((suma, e) => suma + e.cantidad * e.unidades, 0));
+    return [
+        ...(contados ?? []).map((e) => `${contar(e.cantidad, e.nombre)} × ${formatearNumero(e.unidades)}`),
+        ...(sueltas > 0 ? [unidad ? contar(sueltas, unidad) : formatearNumero(sueltas)] : []),
+    ].join(' + ');
+}
+
 /** Un total expresado en el empaque habitual (el primero): 245 → «10 cajas × 24 + 5 bolsas». */
 export function enEmpaques(total, empaques, unidad) {
     const e = empaques?.[0];
     if (!e || total < e.unidades) return '';
-    const llenos = Math.floor(redondear(total / e.unidades));
-    const sueltas = redondear(total - llenos * e.unidades);
-    return `${contar(llenos, e.nombre)} × ${formatearNumero(e.unidades)}${sueltas > 0 ? ` + ${unidad ? contar(sueltas, unidad) : formatearNumero(sueltas)}` : ''}`;
+    return detalleConteo(total, [{ ...e, cantidad: Math.floor(redondear(total / e.unidades)) }], unidad);
+}
+
+// --- Casillas de cantidad: una por empaque y otra para las sueltas ---
+export const claveSueltas = 'sueltas';
+const capital = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
+export const etiquetaEmpaque = (e) => `${capital(enPlural(e.nombre))} × ${formatearNumero(e.unidades)}`;
+export function etiquetaSueltas(producto, hayEmpaques) {
+    const unidad = producto?.unidad || (hayEmpaques ? 'unidad' : '');
+    if (!unidad) return 'Cantidad';
+    // «libras sueltas», «paquetes sueltos»
+    return hayEmpaques ? `${capital(enPlural(unidad))} ${/(o|e|ón)$/.test(unidad) ? 'sueltos' : 'sueltas'}` : `Cantidad (${enPlural(unidad)})`;
+}
+
+/** Suma lo escrito en las casillas. Devuelve lo que se envía al servidor: { cantidad, empaques }. */
+export function sumarCasillas(empaques, valores) {
+    const contados = empaques.map((e) => ({ nombre: e.nombre, unidades: e.unidades, cantidad: Number(valores[claveEmpaque(e)] || 0) })).filter((e) => e.cantidad !== 0);
+    const cantidad = redondear(contados.reduce((suma, e) => suma + e.cantidad * e.unidades, Number(valores[claveSueltas] || 0)));
+    return { cantidad, empaques: contados.length ? contados : null };
+}
+export const hayEscrito = (valores) => Object.values(valores ?? {}).some((v) => v !== '');
+/** Motivo por el que lo escrito no se puede registrar, o ''. */
+export function errorCasillas(empaques, valores) {
+    const { cantidad, empaques: contados } = sumarCasillas(empaques, valores);
+    if (contados?.some((e) => !Number.isInteger(e.cantidad) || e.cantidad < 0)) return 'Los empaques se cuentan enteros. Lo que sobre, escríbelo como unidades sueltas';
+    if (Number(valores[claveSueltas] || 0) < 0 || !(cantidad > 0)) return 'La cantidad debe ser mayor que cero';
+    return '';
+}
+/** Casillas de un movimiento ya registrado. */
+export function casillasDe({ cantidad, empaques }) {
+    const sueltas = redondear(cantidad - (empaques ?? []).reduce((suma, e) => suma + e.cantidad * e.unidades, 0));
+    return { ...Object.fromEntries((empaques ?? []).map((e) => [claveEmpaque(e), e.cantidad])), ...(sueltas > 0 && { [claveSueltas]: sueltas }) };
 }
 
 /** Resumen de un producto: «bolsa de 500 g · caja × 24 · caja × 12». */

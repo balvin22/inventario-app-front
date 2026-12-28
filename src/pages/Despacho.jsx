@@ -7,8 +7,9 @@ import { useAccion, useDatos, usePeriodoReciente, usePeriodos, useProductosTodos
 import { useAuth } from '../context/AuthContext';
 import { CATEGORIAS } from '../lib/categorias';
 import { aFechaLocalInput, formatearNumero, plural } from '../lib/formato';
-import { claveEmpaque, contar, enPlural, redondear, textoEmpaque } from '../lib/unidades';
+import { claveSueltas, contar, detalleConteo, errorCasillas, hayEscrito, redondear, sumarCasillas } from '../lib/unidades';
 import { useBorrador } from '../lib/useBorrador';
+import Casillas from '../components/movimientos/Casillas';
 import CamposDestino from '../components/movimientos/CamposDestino';
 import Cabecera from '../components/ui/Cabecera';
 import Campo from '../components/ui/Campo';
@@ -18,46 +19,65 @@ import { useConfirmar } from '../components/ui/ConfirmarContext';
 
 const vacio = () => ({
     fecha: aFechaLocalInput(new Date()), periodo_id: null, semana_id: '',
-    destino_tipo: 'ruta', ruta_nombre: '', nota_terceros: '', cantidades: {}, empaques: {},
+    destino_tipo: 'ruta', ruta_nombre: '', nota_terceros: '', cantidades: {}, // { idProducto: casillas }
 });
-const conCantidades = (datos) => Object.values(datos.cantidades).some((c) => c !== '');
+// Los borradores de la versión anterior guardaban un solo número por producto
+const casillasDeProducto = (datos, id) => {
+    const valor = datos.cantidades[id] ?? {};
+    return typeof valor === 'object' ? valor : { [claveSueltas]: valor };
+};
+const conCantidades = (datos) => Object.keys(datos.cantidades).some((id) => hayEscrito(casillasDeProducto(datos, id)));
 
-// Los borradores anteriores a los empaques no guardaban con cuál se contó
-const empaqueDe = (datos, producto) => producto.empaques?.find((e) => claveEmpaque(e) === datos.empaques?.[producto.id]);
-
-function FilaProducto({ producto, stock, cantidad, empaque, onCantidad, onEmpaque }) {
-    const total = redondear((Number(cantidad) || 0) * (empaque?.unidades ?? 1));
+function FilaProducto({ producto, stock, casillas, onCasillas }) {
+    const empaques = producto.empaques ?? [];
+    const { cantidad: total, empaques: contados } = sumarCasillas(empaques, casillas);
     const queda = redondear(stock - total);
-    const falta = cantidad !== '' && queda < -0.0001;
+    const escrito = hayEscrito(casillas);
+    const falta = total > 0 && queda < -0.0001;
 
-    // Intro pasa al producto siguiente en lugar de enviar el despacho a medias
+    // Intro pasa a la casilla siguiente en lugar de enviar el despacho a medias
     const alPulsar = (e) => {
         if (e.key !== 'Enter') return;
         e.preventDefault();
-        const casillas = [...e.currentTarget.form.querySelectorAll('[data-cantidad]')];
-        casillas[casillas.indexOf(e.currentTarget) + 1]?.focus();
+        const todas = [...e.currentTarget.form.querySelectorAll('[data-cantidad]')];
+        todas[todas.indexOf(e.currentTarget) + 1]?.focus();
     };
 
     return (
-        <li className={`flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 px-4 py-2 ${cantidad !== '' ? 'bg-marca-50' : ''}`}>
+        <li className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 ${escrito ? 'bg-marca-50' : ''}`}>
             <span className="hidden sm:block"><IconoCategoria id={producto.categoria} /></span>
-            <label htmlFor={`cantidad-${producto.id}`} className="flex-1 min-w-40">
-                <span className="block text-sm font-medium wrap-break-word">{producto.nombre}</span>
-                <span className={`text-sm tabular-nums ${falta ? 'font-medium text-amber-800' : 'text-stone-600'}`}>
-                    Stock {producto.unidad ? contar(stock, producto.unidad) : formatearNumero(stock)}{empaque && total > 0 && ` · salen ${formatearNumero(total)}`}{cantidad !== '' && ` · quedarán ${formatearNumero(queda)}`}
-                </span>
-            </label>
-            {falta && <AlertTriangle size={18} className="shrink-0 text-amber-700" aria-label="Supera el stock" />}
-            <input id={`cantidad-${producto.id}`} data-cantidad type="number" inputMode="decimal" step={empaque ? 1 : 0.01} min={empaque ? 1 : 0.01} placeholder="0"
-                value={cantidad} onChange={(e) => onCantidad(e.target.value)} onKeyDown={alPulsar} onWheel={(e) => e.currentTarget.blur()}
-                className="campo w-28 shrink-0 text-right tabular-nums" />
-            {producto.empaques?.length > 0 && (
-                <select aria-label={`${producto.nombre}: contar en`} value={empaque ? claveEmpaque(empaque) : ''} onChange={(e) => onEmpaque(e.target.value)} className="campo flex-1 sm:flex-none sm:w-40 shrink-0">
-                    <option value="">{enPlural(producto.unidad || 'unidad')}</option>
-                    {producto.empaques.map((e) => <option key={claveEmpaque(e)} value={claveEmpaque(e)}>{textoEmpaque(e)}</option>)}
-                </select>
-            )}
+            <div className="flex-1 min-w-36">
+                <p className="text-sm font-medium wrap-break-word">{producto.nombre}</p>
+                <p className={`text-sm tabular-nums ${falta ? 'font-medium text-amber-800' : 'text-stone-600'}`}>
+                    Stock {producto.unidad ? contar(stock, producto.unidad) : formatearNumero(stock)}{contados && ` · salen ${formatearNumero(total)}`}{total > 0 && ` · quedarán ${formatearNumero(queda)}`}
+                    {falta && <AlertTriangle size={16} className="inline ml-1.5 -mt-0.5 text-amber-700" aria-label="Supera el stock" />}
+                </p>
+            </div>
+            <div className={`grid gap-2 ${empaques.length ? 'grid-cols-2 w-full sm:w-auto sm:grid-cols-[repeat(2,7.5rem)]' : 'w-28 sm:w-30'}`}>
+                <Casillas compacta producto={producto} empaques={empaques} valores={casillas} onKeyDown={alPulsar} onCambio={(clave, valor) => onCasillas({ ...casillas, [clave]: valor })} />
+            </div>
         </li>
+    );
+}
+
+/** Lo que se va a registrar, para repasarlo antes de guardar. */
+function Repaso({ items, nombres, destino, periodo, avisos }) {
+    return (
+        <div className="space-y-3">
+            <p>{plural(items.length, 'salida', 'salidas')} para «{destino}» en {periodo}.</p>
+            <ul className="max-h-64 overflow-y-auto divide-y divide-stone-200 border-y border-stone-200 text-sm" tabIndex={0} aria-label="Productos del despacho">
+                {items.map((i) => {
+                    const p = nombres.get(i.producto_id);
+                    return (
+                        <li key={i.producto_id} className="flex justify-between gap-4 py-2">
+                            <span className="min-w-0 wrap-break-word">{p.nombre}{i.empaques && <span className="block text-xs text-stone-600">{detalleConteo(i.cantidad, i.empaques, p.unidad)}</span>}</span>
+                            <b className="shrink-0 font-semibold text-stone-900 tabular-nums">{p.unidad ? contar(i.cantidad, p.unidad) : formatearNumero(i.cantidad)}</b>
+                        </li>
+                    );
+                })}
+            </ul>
+            {avisos > 0 && <p className="text-amber-800">{plural(avisos, 'producto supera', 'productos superan')} el stock.</p>}
+        </div>
     );
 }
 
@@ -77,14 +97,8 @@ export default function Despacho() {
     const periodoId = datos.periodo_id ?? periodoReciente;
     const { data: semanas = [] } = useSemanas(periodoId);
 
-    const items = productos
-        .filter((p) => (datos.cantidades[p.id] ?? '') !== '')
-        .map((p) => {
-            const escrita = Number(datos.cantidades[p.id]);
-            const empaque = empaqueDe(datos, p);
-            if (!empaque) return { producto_id: p.id, cantidad: escrita };
-            return { producto_id: p.id, cantidad: redondear(escrita * empaque.unidades), empaque_nombre: empaque.nombre, empaque_unidades: empaque.unidades, empaque_cantidad: escrita };
-        });
+    const escritos = productos.filter((p) => hayEscrito(casillasDeProducto(datos, p.id)));
+    const items = escritos.map((p) => ({ producto_id: p.id, ...sumarCasillas(p.empaques ?? [], casillasDeProducto(datos, p.id)) }));
     const sinStock = stock ? items.filter((i) => i.cantidad - (stock[i.producto_id] ?? 0) > 0.0001).length : 0;
     const visibles = productos.filter((p) => p.nombre.toLowerCase().includes(buscar.trim().toLowerCase()));
     const destino = datos.destino_tipo === 'ruta' ? datos.ruta_nombre : datos.nota_terceros;
@@ -102,15 +116,16 @@ export default function Despacho() {
         e.preventDefault();
         if (guardado.isPending) return;
         if (items.length === 0) return toast.error('Escribe la cantidad de al menos un producto');
-        if (items.some((i) => !(i.cantidad > 0))) {
-            setBuscar('');
-            return toast.error('Las cantidades deben ser mayores que cero');
+        for (const p of escritos) {
+            const problema = errorCasillas(p.empaques ?? [], casillasDeProducto(datos, p.id));
+            if (!problema) continue;
+            setBuscar(p.nombre);
+            return toast.error(`${p.nombre}: ${problema.charAt(0).toLowerCase()}${problema.slice(1)}`);
         }
         const periodo = periodos.find((p) => p.id === Number(periodoId))?.nombre;
-        const aviso = sinStock ? ` ${plural(sinStock, 'producto supera', 'productos superan')} el stock.` : '';
         const seguir = await confirmar({
             titulo: 'Registrar despacho', accion: 'Registrar', positiva: true,
-            detalle: `${plural(items.length, 'salida', 'salidas')} para «${destino}» en ${periodo}.${aviso}`,
+            detalle: <Repaso items={items} nombres={new Map(productos.map((p) => [p.id, p]))} destino={destino} periodo={periodo} avisos={sinStock} />,
         });
         if (!seguir) return;
         guardado.mutate({
@@ -174,9 +189,8 @@ export default function Despacho() {
                                     <h2 className="px-4 py-2 bg-stone-50 border-y border-stone-200 text-sm font-semibold text-stone-600">{nombre}</h2>
                                     <ul className="divide-y divide-stone-200">
                                         {grupo.map((p) => (
-                                            <FilaProducto key={p.id} producto={p} stock={stock?.[p.id] ?? 0} cantidad={datos.cantidades[p.id] ?? ''} empaque={empaqueDe(datos, p)}
-                                                onEmpaque={(clave) => cambiar({ empaques: { ...datos.empaques, [p.id]: clave } })}
-                                                onCantidad={(c) => cambiar({ cantidades: { ...datos.cantidades, [p.id]: c } })} />
+                                            <FilaProducto key={p.id} producto={p} stock={stock?.[p.id] ?? 0} casillas={casillasDeProducto(datos, p.id)}
+                                                onCasillas={(casillas) => cambiar({ cantidades: { ...datos.cantidades, [p.id]: casillas } })} />
                                         ))}
                                     </ul>
                                 </section>
@@ -186,14 +200,14 @@ export default function Despacho() {
                 </div>
                 </div>
 
-                <div className="sticky z-20 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4 flex flex-wrap items-center justify-between gap-3 p-3 pl-4 tarjeta shadow-lg">
-                    <p aria-live="polite" className="text-sm">
+                <div className="sticky z-20 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4 flex items-center justify-between gap-3 p-3 pl-4 tarjeta shadow-lg">
+                    <p aria-live="polite" className="min-w-0 text-sm">
                         <b className="block font-semibold">{items.length ? plural(items.length, 'producto', 'productos') : 'Sin productos'}</b>
                         <span className={sinStock ? 'text-amber-800' : 'text-stone-600'}>
                             {sinStock ? `${plural(sinStock, 'supera', 'superan')} el stock` : 'Deja vacío lo que no sale'}
                         </span>
                     </p>
-                    <button type="submit" disabled={guardado.isPending} className="btn btn-primario">
+                    <button type="submit" disabled={guardado.isPending} className="btn btn-primario shrink-0">
                         {guardado.isPending && <Loader2 size={18} className="animate-spin" aria-hidden="true" />} Registrar despacho
                     </button>
                 </div>
