@@ -7,6 +7,7 @@ Interfaz web del sistema de inventario: dashboard de existencias, registro de en
 ## ✨ Funcionalidades
 
 - **Despacho:** salida de varios productos a una misma ruta en una sola pantalla, con el stock a la vista.
+- **Ajuste por conteo:** se escribe lo que hay en bodega y se registra la diferencia, con su motivo (solo administradores).
 - **Historial:** quién editó o eliminó cada registro y cómo estaba antes (solo administradores).
 - **Presentación de cada producto:** unidad, contenido (500 g) y empaques (caja × 24, × 12…). Se puede registrar por empaques y la aplicación calcula el total.
 - **Aviso de stock mínimo** opcional por producto.

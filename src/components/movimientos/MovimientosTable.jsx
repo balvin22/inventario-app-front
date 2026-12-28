@@ -1,9 +1,11 @@
-import { ArrowDownLeft, ArrowUpRight, Truck, User } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ClipboardCheck, Truck, User } from 'lucide-react';
 import { formatearFecha, formatearHora, formatearNumero } from '../../lib/formato';
+import { MOTIVOS_AJUSTE } from '../../lib/ajustes';
 import { desglose } from '../../lib/unidades';
 import Acciones from '../ui/Acciones';
 
-function Tipo({ tipo }) {
+function Tipo({ tipo, ajuste }) {
+    if (ajuste) return <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium bg-sky-100 text-sky-800"><ClipboardCheck size={14} aria-hidden="true" /> Ajuste</span>;
     const entrada = tipo === 'entrada';
     const Icono = entrada ? ArrowDownLeft : ArrowUpRight;
     return (
@@ -21,6 +23,7 @@ function Desglose({ m, producto }) {
 }
 
 function Destino({ m }) {
+    if (m.ajuste) return <span>{MOTIVOS_AJUSTE[m.ajuste] ?? m.ajuste}<span className="block text-xs text-stone-600">Se contaron {formatearNumero(m.contado)}</span></span>;
     if (m.tipo === 'entrada') return <span className="text-stone-500">Ingreso a bodega</span>;
     const [Icono, texto] = m.destino_tipo === 'tercero' ? [User, m.nota_terceros] : [Truck, m.ruta_nombre];
     if (!texto) return <span className="text-stone-500">Sin destino</span>;
@@ -51,14 +54,14 @@ export default function MovimientosTable({ movimientos, onEdit, onDelete, getPro
                                 <span className="md:block md:text-xs text-stone-500"><span className="md:hidden"> · </span>{formatearHora(m.fecha)}{getPeriodoName(m.periodo_id) && ` · ${getPeriodoName(m.periodo_id)}`}</span>
                             </td>
                             <th scope="row" className="col-start-1 row-start-1 text-left font-medium text-base md:text-sm">{producto}</th>
-                            <td className="col-start-1 row-start-2"><Tipo tipo={m.tipo} /></td>
-                            <td className="col-start-2 row-start-1 text-right text-lg md:text-base font-bold">{formatearNumero(m.cantidad)}<Desglose m={m} producto={getProducto(m.producto_id)} /></td>
+                            <td className="col-start-1 row-start-2"><Tipo {...m} /></td>
+                            <td className="col-start-2 row-start-1 text-right text-lg md:text-base font-bold">{m.ajuste && (m.tipo === 'entrada' ? '+' : '−')}{formatearNumero(m.cantidad)}<Desglose m={m} producto={getProducto(m.producto_id)} /></td>
                             <td className="col-start-1 row-start-4">
                                 <Destino m={m} />
                                 {m.usuario_nombre && <span className="block mt-0.5 text-xs text-stone-500">Registró: {m.usuario_nombre}</span>}
                             </td>
                             <td className="col-start-2 row-start-4 self-end text-right whitespace-nowrap">
-                                <Acciones de={`movimiento de ${producto}`} onEdit={() => onEdit(m)} onDelete={onDelete && (() => onDelete(m))} />
+                                <Acciones de={`movimiento de ${producto}`} onEdit={m.ajuste ? undefined : () => onEdit(m)} onDelete={onDelete && (() => onDelete(m))} />
                             </td>
                         </tr>
                     );

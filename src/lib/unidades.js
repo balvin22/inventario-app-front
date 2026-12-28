@@ -82,10 +82,11 @@ export function sumarCasillas(empaques, valores) {
     return { cantidad, empaques: contados.length ? contados : null };
 }
 export const hayEscrito = (valores) => Object.values(valores ?? {}).some((v) => v !== '');
-/** Motivo por el que lo escrito no se puede registrar, o ''. */
-export function errorCasillas(empaques, valores) {
+/** Motivo por el que lo escrito no se puede registrar, o ''. En un conteo sí puede no haber nada. */
+export function errorCasillas(empaques, valores, admiteCero = false) {
     const { cantidad, empaques: contados } = sumarCasillas(empaques, valores);
     if (contados?.some((e) => !Number.isInteger(e.cantidad) || e.cantidad < 0)) return 'Los empaques se cuentan enteros. Lo que sobre, escríbelo como unidades sueltas';
+    if (admiteCero && cantidad === 0 && hayEscrito(valores)) return '';
     if (Number(valores[claveSueltas] || 0) < 0 || !(cantidad > 0)) return 'La cantidad debe ser mayor que cero';
     return '';
 }

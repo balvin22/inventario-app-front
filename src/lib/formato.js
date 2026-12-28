@@ -4,6 +4,7 @@ const hora = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digi
 
 // Los totales suman decimales: sin redondear aparecerían valores como 0,30000000000000004
 export const formatearNumero = (valor) => numero.format(Math.abs(valor) < 0.005 ? 0 : valor).replace('-', '−');
+export const conSigno = (valor) => `${valor > 0 ? '+' : ''}${formatearNumero(valor)}`;
 export const formatearFecha = (valor) => fechaCorta.format(new Date(valor)).replaceAll(' de ', ' '); // 5 ene 2026
 export const formatearHora = (valor) => hora.format(new Date(valor));
 

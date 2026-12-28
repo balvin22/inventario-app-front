@@ -1,5 +1,6 @@
 import { usePagina, usePeriodos, useProductosTodos } from '../../api/consultas';
 import { formatearFecha, formatearHora, formatearNumero } from '../../lib/formato';
+import { MOTIVOS_AJUSTE } from '../../lib/ajustes';
 import { contar, textoEmpaque } from '../../lib/unidades';
 import { useFiltros } from '../../lib/useFiltros';
 import Paginacion from '../ui/Paginacion';
@@ -9,7 +10,7 @@ import Seccion from '../ui/Seccion';
 const CAMPOS = {
     movimiento: {
         tipo: 'Tipo', cantidad: 'Cantidad', empaques: 'Contado en', producto_id: 'Producto', fecha: 'Fecha', periodo_id: 'Periodo', semana_id: 'Semana',
-        destino_tipo: 'Destino', ruta_nombre: 'Ruta', nota_terceros: 'Tercero',
+        destino_tipo: 'Destino', ruta_nombre: 'Ruta', nota_terceros: 'Tercero', ajuste: 'Ajuste por', contado: 'Se contaron',
     },
     producto: { nombre: 'Nombre', categoria: 'Categoría', descripcion: 'Descripción', unidad: 'Unidad', contenido: 'Contenido', contenido_medida: 'Medida', empaques: 'Empaques', stock_minimo: 'Stock mínimo' },
     periodo: { nombre: 'Nombre', fecha_inicio: 'Primer día', fecha_fin: 'Último día', activo: 'Activo' },
@@ -32,6 +33,7 @@ function Detalle({ cambio, nombres }) {
         // Las fechas de los movimientos se guardan en UTC; las de los periodos, como se escribieron
         if (campo === 'fecha') return `${formatearFecha(`${valor}Z`)}, ${formatearHora(`${valor}Z`)}`;
         if (campo.startsWith('fecha_')) return formatearFecha(valor);
+        if (campo === 'ajuste') return MOTIVOS_AJUSTE[valor] ?? valor;
         if (nombres[campo]) return nombres[campo].get(valor) ?? `n.º ${valor}`;
         return typeof valor === 'number' ? formatearNumero(valor) : valor;
     };

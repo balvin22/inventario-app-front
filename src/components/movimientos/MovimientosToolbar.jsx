@@ -3,7 +3,7 @@ import { useRutas, useSemanas } from '../../api/consultas';
 import Buscador from '../ui/Buscador';
 import Segmentos from '../ui/Segmentos';
 
-const TIPOS = [{ valor: '', texto: 'Todos' }, { valor: 'entrada', texto: 'Entradas' }, { valor: 'salida', texto: 'Salidas' }];
+const TIPOS = [{ valor: '', texto: 'Todos' }, { valor: 'entrada', texto: 'Entradas' }, { valor: 'salida', texto: 'Salidas' }, { valor: 'ajuste', texto: 'Ajustes' }];
 
 export default function MovimientosToolbar({ filtros, cambiar, limpiar, hayFiltros, periodos, terceros }) {
     const { data: rutas = [] } = useRutas();
