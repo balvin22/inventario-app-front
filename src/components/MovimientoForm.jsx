@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react';
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Loader2 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { useAccion, useDatos, usePeriodoReciente, usePeriodos, useProductosTodos, useSemanas } from '../api/consultas';
 import { CATEGORIAS } from '../lib/categorias';
 import { aFechaLocalInput, formatearNumero } from '../lib/formato';
+import { casillasDe, claveEmpaque, contar, desglose, errorCasillas, enPlural, medidaTotal, sumarCasillas } from '../lib/unidades';
+import Casillas from './movimientos/Casillas';
 import CamposDestino from './movimientos/CamposDestino';
 import Campo from './ui/Campo';
 import Modal from './ui/Modal';
@@ -21,7 +24,7 @@ export default function MovimientoForm({ onClose, initialData }) {
         fecha: aFechaLocalInput(initialData?.fecha ?? new Date()),
         producto_id: initialData?.producto_id ?? '',
         tipo: initialData?.tipo ?? 'entrada',
-        cantidad: initialData?.cantidad ?? '',
+        casillas: initialData ? casillasDe(initialData) : {}, // Una por empaque y otra de sueltas
         periodo_id: initialData?.periodo_id ?? null, // null: todavía no se ha elegido
         semana_id: initialData?.semana_id ?? '',
         destino_tipo: initialData?.destino_tipo ?? 'ruta',
@@ -38,17 +41,30 @@ export default function MovimientoForm({ onClose, initialData }) {
     const periodoId = datos.periodo_id ?? periodoReciente;
 
     // Galería y aseo se controlan por semana. En aseo solo es obligatoria si el periodo tiene semanas creadas
-    const categoria = productos.find((p) => p.id === Number(datos.producto_id))?.categoria;
+    const producto = productos.find((p) => p.id === Number(datos.producto_id));
+    const categoria = producto?.categoria;
     const usaSemana = categoria === 'galeria' || categoria === 'aseo';
     const { data: semanas = [], isPending: cargandoSemanas } = useSemanas(periodoId);
     const semanaObligatoria = !esSalida && (categoria === 'galeria' || semanas.length > 0);
     const semanaVacia = periodoId && !cargandoSemanas && semanas.length === 0 ? 'Sin semanas creadas' : 'Seleccionar…';
 
+    // Los empaques con que se registró pueden haberse quitado después del producto
+    const empaques = [...(producto?.empaques ?? [])];
+    if (Number(datos.producto_id) === initialData?.producto_id) {
+        (initialData.empaques ?? []).forEach((e) => {
+            if (!empaques.some((otro) => claveEmpaque(otro) === claveEmpaque(e))) empaques.push(e);
+        });
+    }
+    const conteo = sumarCasillas(empaques, datos.casillas);
+    const total = conteo.cantidad;
+    const comoCantidad = (n) => (producto?.unidad ? contar(n, producto.unidad) : formatearNumero(n));
+
     // Solo advierte en las salidas; no bloquea el registro
     const { data: stock } = useDatos(`/productos/${datos.producto_id}/stock`, { excluir_movimiento_id: initialData?.id },
-        { enabled: esSalida && Boolean(datos.producto_id), staleTime: 0 });
-    const disponible = esSalida && datos.producto_id ? stock?.stock_actual : undefined;
-    const superaStock = disponible !== undefined && Number(datos.cantidad) > disponible;
+        { enabled: Boolean(datos.producto_id), staleTime: 0 });
+    const disponible = datos.producto_id ? stock?.stock_actual : undefined;
+    const queda = disponible + (esSalida ? -total : total);
+    const superaStock = esSalida && total > 0 && total > disponible;
 
     const guardado = useAccion(
         ({ cuerpo }) => (initialData ? api.patch(`/movimientos/${initialData.id}`, cuerpo) : api.post('/movimientos/', cuerpo)),
@@ -58,7 +74,7 @@ export default function MovimientoForm({ onClose, initialData }) {
             alTerminar: ({ otro }) => {
                 if (!otro) return onClose();
                 // Se conservan fecha, tipo, periodo y destino para registrar varios seguidos
-                cambiar({ producto_id: '', cantidad: '', periodo_id: periodoId });
+                cambiar({ producto_id: '', casillas: {}, periodo_id: periodoId });
                 selectorProducto.current?.focus();
             },
         }
@@ -67,6 +83,8 @@ export default function MovimientoForm({ onClose, initialData }) {
     const enviar = (e) => {
         e.preventDefault();
         if (guardado.isPending) return;
+        const problema = errorCasillas(empaques, datos.casillas);
+        if (problema) return toast.error(problema);
         guardado.mutate({
             otro: e.nativeEvent.submitter?.name === 'otro',
             cuerpo: {
@@ -74,7 +92,7 @@ export default function MovimientoForm({ onClose, initialData }) {
                 fecha: initialData && datos.fecha === aFechaLocalInput(initialData.fecha) ? initialData.fecha : new Date(datos.fecha).toISOString(),
                 producto_id: Number(datos.producto_id),
                 tipo: datos.tipo,
-                cantidad: Number(datos.cantidad),
+                ...conteo,
                 periodo_id: Number(periodoId),
                 semana_id: usaSemana && datos.semana_id ? Number(datos.semana_id) : null,
                 destino_tipo: esSalida ? datos.destino_tipo : null,
@@ -89,9 +107,9 @@ export default function MovimientoForm({ onClose, initialData }) {
             <form onSubmit={enviar} className="space-y-5">
                 <Segmentos etiqueta="Tipo" nombre="tipo" valor={datos.tipo} onChange={(tipo) => cambiar({ tipo })} opciones={TIPOS} />
 
-                <div className="grid sm:grid-cols-[1fr_9rem] gap-4">
+                <div className={`grid gap-4 ${empaques.length ? '' : 'sm:grid-cols-[1fr_10rem]'}`}>
                     <Campo etiqueta="Producto">
-                        <select ref={selectorProducto} name="producto_id" required value={datos.producto_id} onChange={alCambiar} className="campo" data-inicial>
+                        <select ref={selectorProducto} name="producto_id" required value={datos.producto_id} onChange={(e) => cambiar({ producto_id: e.target.value, casillas: {} })} className="campo" data-inicial>
                             <option value="">{cargandoProductos ? 'Cargando…' : 'Seleccionar…'}</option>
                             {Object.entries(CATEGORIAS).map(([id, c]) => (
                                 <optgroup key={id} label={c.nombre}>
@@ -100,12 +118,31 @@ export default function MovimientoForm({ onClose, initialData }) {
                             ))}
                         </select>
                     </Campo>
-                    <Campo etiqueta="Cantidad">
-                        <input type="number" name="cantidad" inputMode="decimal" step="0.01" min="0.01" required value={datos.cantidad} onChange={alCambiar} onWheel={(e) => e.currentTarget.blur()} className="campo" />
-                    </Campo>
+                    <div>
+                    <div className={empaques.length ? 'grid grid-cols-2 sm:grid-cols-3 gap-4 items-end' : ''}>
+                        <Casillas producto={producto} empaques={empaques} valores={datos.casillas} obligatoria
+                            onCambio={(clave, valor) => cambiar({ casillas: { ...datos.casillas, [clave]: valor } })} />
+                    </div>
+                    {empaques.length > 0 && <p className="mt-1.5 text-sm text-stone-600">Escribe empaques, {enPlural(producto?.unidad || 'unidad')} o ambos: se suman.</p>}
+                    </div>
                 </div>
 
-                {disponible !== undefined && !superaStock && <p className="-mt-2 text-sm text-stone-600">Stock disponible: {formatearNumero(disponible)}</p>}
+                {(total > 0 || disponible !== undefined) && producto && (
+                    <dl aria-live="polite" className="-mt-1 px-3 py-2.5 rounded-lg bg-stone-100 text-sm space-y-1">
+                        {total > 0 && (conteo.empaques || producto.empaques || producto.contenido) && (
+                            <div className="flex flex-wrap justify-between gap-x-4">
+                                <dt className="text-stone-600">{desglose(total, conteo.empaques, producto) || 'Total'}</dt>
+                                <dd><b className="font-semibold">{comoCantidad(total)}</b>{producto.contenido && ` (${medidaTotal(total, producto)})`}</dd>
+                            </div>
+                        )}
+                        {disponible !== undefined && (
+                            <div className="flex flex-wrap justify-between gap-x-4">
+                                <dt className="text-stone-600">Stock disponible: {formatearNumero(disponible)}</dt>
+                                {total > 0 && <dd>Quedarán {formatearNumero(queda)}</dd>}
+                            </div>
+                        )}
+                    </dl>
+                )}
                 {superaStock && (
                     <p role="status" className="flex items-start gap-2 -mt-2 px-3 py-2.5 rounded-lg bg-amber-100 text-sm text-amber-900">
                         <AlertTriangle size={18} className="shrink-0" aria-hidden="true" />

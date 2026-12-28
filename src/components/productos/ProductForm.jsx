@@ -4,13 +4,17 @@ import { useAccion } from '../../api/consultas';
 import { CATEGORIAS } from '../../lib/categorias';
 import BotonGuardar from '../ui/BotonGuardar';
 import Campo from '../ui/Campo';
+import { enEmpaques, enPlural } from '../../lib/unidades';
+import Presentacion from './Presentacion';
 
 export default function ProductForm({ producto, onClose }) {
     const [datos, setDatos] = useState({
         nombre: producto.nombre ?? '', categoria: producto.categoria ?? 'grano', descripcion: producto.descripcion ?? '',
         unidad: producto.unidad ?? '', stock_minimo: producto.stock_minimo ?? '',
+        contenido: producto.contenido ?? '', contenido_medida: producto.contenido_medida ?? '', empaques: producto.empaques ?? [],
     });
     const cambiar = (e) => setDatos({ ...datos, [e.target.name]: e.target.value });
+    const equivale = enEmpaques(Number(datos.stock_minimo), datos.empaques.filter((e) => Number(e.unidades) > 0).map((e) => ({ ...e, unidades: Number(e.unidades) })));
     const guardado = useAccion(
         () => {
             const cuerpo = {
@@ -18,6 +22,9 @@ export default function ProductForm({ producto, onClose }) {
                 // Si no tenía descripción sigue sin tenerla, en lugar de guardar un texto vacío
                 descripcion: datos.descripcion === '' && producto.descripcion == null ? null : datos.descripcion,
                 stock_minimo: datos.stock_minimo === '' ? null : Number(datos.stock_minimo),
+                contenido: datos.contenido === '' ? null : Number(datos.contenido),
+                contenido_medida: datos.contenido === '' ? null : datos.contenido_medida,
+                empaques: datos.empaques.map((e) => ({ nombre: e.nombre, unidades: Number(e.unidades) })),
             };
             return producto.id ? api.put(`/productos/${producto.id}`, cuerpo) : api.post('/productos/', cuerpo);
         },
@@ -38,17 +45,14 @@ export default function ProductForm({ producto, onClose }) {
                     ))}
                 </div>
             </fieldset>
-            <div className="grid grid-cols-2 gap-4">
-                <Campo etiqueta="Unidad" opcional>
-                    <input name="unidad" list="unidades" maxLength={20} value={datos.unidad} onChange={cambiar} placeholder="Ej.: kg" autoCapitalize="none" className="campo" />
-                    <datalist id="unidades">{['unidades', 'kg', 'g', 'litros', 'bolsas', 'cajas', 'paquetes'].map((u) => <option key={u} value={u} />)}</datalist>
-                </Campo>
-                <Campo etiqueta="Avisar con" opcional>
+            <Campo etiqueta="Descripción" opcional><textarea name="descripcion" rows={3} value={datos.descripcion} onChange={cambiar} className="campo resize-none" /></Campo>
+            <Presentacion datos={datos} cambiar={(cambios) => setDatos((previos) => ({ ...previos, ...cambios }))} />
+            <div>
+                <Campo etiqueta={`Avisar cuando queden (${enPlural(datos.unidad || 'unidad')})`} opcional>
                     <input type="number" name="stock_minimo" inputMode="decimal" step="0.01" min="0.01" value={datos.stock_minimo} onChange={cambiar} onWheel={(e) => e.currentTarget.blur()} placeholder="Ej.: 50" className="campo" />
                 </Campo>
-                <p className="col-span-2 -mt-2 text-sm text-stone-600">Si las existencias bajan hasta esa cantidad, el producto aparecerá en Stock como «Por agotarse».</p>
+                <p className="mt-1.5 text-sm text-stone-600">Al llegar a esa cantidad{equivale && ` (${equivale})`}, aparecerá en Stock como «Por agotarse».</p>
             </div>
-            <Campo etiqueta="Descripción" opcional><textarea name="descripcion" rows={3} value={datos.descripcion} onChange={cambiar} className="campo resize-none" /></Campo>
             <BotonGuardar guardando={guardado.isPending}>{producto.id ? 'Guardar cambios' : 'Crear producto'}</BotonGuardar>
         </form>
     );

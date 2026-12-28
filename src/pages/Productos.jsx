@@ -59,7 +59,7 @@ export default function Productos() {
             </Panel>
 
             {enEdicion && (
-                <Modal titulo={enEdicion.id ? 'Editar producto' : 'Nuevo producto'} onClose={() => setEnEdicion(null)}>
+                <Modal titulo={enEdicion.id ? 'Editar producto' : 'Nuevo producto'} onClose={() => setEnEdicion(null)} ancho="sm:max-w-xl">
                     <ProductForm producto={enEdicion} onClose={() => setEnEdicion(null)} />
                 </Modal>
             )}

@@ -82,10 +82,10 @@ describe('stock mínimo', () => {
         const peticiones = simularServidor({ 'PUT /productos/3': {} });
         const alCerrar = vi.fn();
         dibujar(<ProductForm producto={{ id: 3, nombre: 'Sal ', categoria: 'grano', descripcion: null, unidad: null, stock_minimo: null }} onClose={alCerrar} />);
-        await userEvent.type(screen.getByRole('combobox', { name: /Unidad/ }), 'kg');
+        await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Se cuenta por' }), 'libra');
         await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
         await waitFor(() => expect(alCerrar).toHaveBeenCalled());
-        expect(peticiones[0].cuerpo).toEqual({ nombre: 'Sal ', categoria: 'grano', descripcion: null, unidad: 'kg', stock_minimo: null });
+        expect(peticiones[0].cuerpo).toEqual({ nombre: 'Sal ', categoria: 'grano', descripcion: null, unidad: 'libra', stock_minimo: null, contenido: null, contenido_medida: null, empaques: [] });
     });
 
     it('«Por agotarse» solo aparece cuando hay algo que avisar', () => {

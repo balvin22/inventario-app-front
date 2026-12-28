@@ -15,7 +15,7 @@ export default function ConfirmarProvider({ children }) {
             {children}
             {pregunta && (
                 <Modal titulo={pregunta.titulo} onClose={() => responder(false)}>
-                    <p className="text-stone-600">{pregunta.detalle}</p>
+                    <div className="text-stone-600">{pregunta.detalle}</div>
                     <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 mt-6">
                         <button type="button" data-inicial className="btn btn-claro" onClick={() => responder(false)}>Cancelar</button>
                         <button type="button" className={`btn ${pregunta.positiva ? 'btn-primario' : 'btn-peligro'}`} onClick={() => responder(true)}>{pregunta.accion}</button>

@@ -42,13 +42,16 @@ describe('despacho', () => {
         expect(screen.getByText('Stock 10 · quedarán 6')).toBeInTheDocument();
         expect(screen.getByText('1 supera el stock')).toBeInTheDocument();
         await f.registrar();
-        expect(screen.getByRole('dialog')).toHaveTextContent('2 salidas para «Ruta Norte» en Febrero. 1 producto supera el stock.');
+        const repaso = screen.getByRole('dialog');
+        expect(repaso).toHaveTextContent('2 salidas para «Ruta Norte» en Febrero.');
+        expect(within(repaso).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Arroz4', 'Jabón2,5']);
+        expect(repaso).toHaveTextContent('1 producto supera el stock.');
         expect(f.enviados()).toHaveLength(0);
         await f.confirmar();
         await waitFor(() => expect(f.enviados()).toHaveLength(1));
         expect(f.enviados()[0]).toMatchObject({
             periodo_id: 2, semana_id: null, destino_tipo: 'ruta', ruta_nombre: 'Ruta Norte', nota_terceros: null,
-            items: [{ producto_id: 1, cantidad: 4 }, { producto_id: 3, cantidad: 2.5 }],
+            items: [{ producto_id: 1, cantidad: 4, empaques: null }, { producto_id: 3, cantidad: 2.5, empaques: null }],
         });
         await waitFor(() => expect(sessionStorage).toHaveLength(0));
     });
@@ -61,7 +64,7 @@ describe('despacho', () => {
         expect(screen.queryByText('Arroz')).not.toBeInTheDocument();
         await f.registrar();
         await f.confirmar();
-        await waitFor(() => expect(f.enviados()[0].items).toEqual([{ producto_id: 1, cantidad: 4 }]));
+        await waitFor(() => expect(f.enviados()[0].items).toEqual([{ producto_id: 1, cantidad: 4, empaques: null }]));
     });
 
     it('no envía un despacho sin productos', async () => {
@@ -83,6 +86,13 @@ describe('despacho', () => {
         expect(f.cantidad('Arroz')).toHaveValue(4);
         await userEvent.click(screen.getByRole('button', { name: 'Empezar de nuevo' }));
         expect(f.cantidad('Arroz')).toHaveValue(null);
+    });
+
+    it('recupera un borrador guardado por la versión anterior', async () => {
+        sessionStorage.setItem('despacho_1', JSON.stringify({ fecha: '2026-02-01T08:00', periodo_id: null, semana_id: '', destino_tipo: 'ruta', ruta_nombre: '', nota_terceros: '', cantidades: { 1: '7', 2: '' } }));
+        const f = await abrir();
+        expect(f.cantidad('Arroz')).toHaveValue(7);
+        expect(f.cantidad('Lenteja')).toHaveValue(null);
     });
 
     it('si el servidor lo rechaza, conserva las cantidades', async () => {

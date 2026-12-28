@@ -1,5 +1,5 @@
 import { formatearNumero } from '../../lib/formato';
-import { COLUMNA_FIJA, CeldaProducto, EntradasSalidas } from './Celdas';
+import { COLUMNA_FIJA, CeldaProducto, EntradasSalidas, Equivalencia } from './Celdas';
 
 const Vacia = () => <span className="text-stone-300" aria-label="Sin movimientos">–</span>;
 
@@ -27,7 +27,7 @@ export default function TablaSemanas({ semanas, filas }) {
                                 <td className="td text-right text-stone-600">{formatearNumero(inicial)}</td>
                                 <td className="td text-right text-emerald-700">{entradas > 0 ? `+${formatearNumero(entradas)}` : <Vacia />}</td>
                                 <td className="td text-right text-stone-600">{salidas > 0 ? `−${formatearNumero(salidas)}` : <Vacia />}</td>
-                                <td className={`td text-right text-base font-bold bg-stone-50/70 ${semanas.length ? 'border-r' : ''} ${final < -0.0001 ? 'text-red-700' : ''}`}>{formatearNumero(final)}</td>
+                                <td className={`td text-right text-base font-bold bg-stone-50/70 ${semanas.length ? 'border-r' : ''} ${final < -0.0001 ? 'text-red-700' : ''}`}>{formatearNumero(final)}<Equivalencia total={final} producto={fila} /></td>
                                 {semanas.map((n) => {
                                     // El grano se controla por periodo, no por semana
                                     const celda = fila.categoria === 'grano' ? null : fila.semanas[n];
