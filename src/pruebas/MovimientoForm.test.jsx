@@ -1,102 +1,126 @@
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MovimientoForm from '../components/MovimientoForm';
-import { simularServidor } from './servidorFalso';
+import { dibujar, fallo, simularServidor } from './servidorFalso';
 
 const PRODUCTOS = [
     { id: 1, nombre: 'Arroz', categoria: 'grano' },
     { id: 2, nombre: 'Papa', categoria: 'galeria' },
     { id: 3, nombre: 'Jabón', categoria: 'aseo' },
 ];
+const PERIODOS = [
+    { id: 1, nombre: 'Enero', fecha_inicio: '2026-01-01T00:00:00', fecha_fin: '2026-01-31T00:00:00' },
+    { id: 2, nombre: 'Febrero', fecha_inicio: '2026-02-01T00:00:00', fecha_fin: '2026-02-28T00:00:00' },
+];
 
-async function abrir(initialData = null) {
+async function abrir(initialData = null, rutas = {}) {
     const peticiones = simularServidor({
         'GET /productos/': { data: PRODUCTOS },
-        'GET /periodos/': [{ id: 1, nombre: 'Enero' }, { id: 2, nombre: 'Febrero' }],
+        'GET /periodos/': PERIODOS,
         'GET /rutas/': [{ id: 1, nombre: 'Ruta Norte' }],
         'GET /periodos/1/semanas': [{ id: 11, numero: 1 }],
         'GET /periodos/2/semanas': [], // periodo sin semanas creadas, como en producción
         'GET /productos/1/stock': { stock_actual: 10 },
         'POST /movimientos/': {},
         'PATCH /movimientos/7': {},
+        ...rutas,
     });
-    const alGuardar = vi.fn();
-    const { container } = render(<MovimientoForm initialData={initialData} onClose={() => {}} onSuccess={alGuardar} />);
+    const alCerrar = vi.fn();
+    dibujar(<MovimientoForm initialData={initialData} onClose={alCerrar} />);
     await screen.findByRole('option', { name: 'Jabón' });
-    // Las etiquetas no están asociadas a los campos: se localizan por sus opciones
-    const lista = (opcion) => [...container.querySelectorAll('select')]
-        .find((s) => [...s.options].some((o) => o.text.includes(opcion)));
+    await screen.findByRole('option', { name: 'Enero' });
+    const lista = (nombre) => screen.getByRole('combobox', { name: nombre });
     return {
-        peticiones, alGuardar, lista,
-        elegir: (opcion) => userEvent.selectOptions(lista(opcion), screen.getByRole('option', { name: new RegExp(opcion) })),
-        semana: () => screen.queryByText('Semana')?.parentElement.querySelector('select') ?? null,
-        fecha: container.querySelector('input[type=datetime-local]'),
-        cantidad: container.querySelector('input[type=number]'),
-        guardar: () => userEvent.click(container.querySelector('button[type=submit]')),
-        enviado: (clave) => peticiones.find((p) => p.clave === clave)?.cuerpo,
+        alCerrar, lista,
+        elegir: (nombre, opcion) => userEvent.selectOptions(lista(nombre), opcion),
+        marcar: (opcion) => userEvent.click(screen.getByRole('radio', { name: opcion })),
+        pulsar: (nombre) => userEvent.click(screen.getByRole('button', { name: nombre })),
+        semana: () => screen.queryByRole('combobox', { name: /Semana/ }),
+        cantidad: screen.getByLabelText('Cantidad'),
+        enviados: (clave) => peticiones.filter((p) => p.clave === clave).map((p) => p.cuerpo),
     };
 }
 
-describe('fecha', () => {
+// Solo se fija la fecha: los temporizadores siguen siendo reales
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-15T12:00:00Z') }));
+afterEach(() => vi.useRealTimers());
+
+describe('fecha y periodo', () => {
     it('al editar conserva la hora', async () => {
         const f = await abrir({
             id: 7, fecha: '2026-01-05T15:00:00Z', producto_id: 1, periodo_id: 1, cantidad: 4, tipo: 'entrada', semana_id: null,
         });
-        expect(f.fecha).toHaveValue('2026-01-05T10:00');
-        await f.guardar();
-        await waitFor(() => expect(f.alGuardar).toHaveBeenCalled());
-        expect(f.enviado('PATCH /movimientos/7').fecha).toBe('2026-01-05T15:00:00.000Z');
+        expect(screen.getByLabelText('Fecha y hora')).toHaveValue('2026-01-05T10:00');
+        await f.pulsar('Guardar cambios');
+        await waitFor(() => expect(f.alCerrar).toHaveBeenCalled());
+        expect(f.enviados('PATCH /movimientos/7')[0].fecha).toBe('2026-01-05T15:00:00.000Z');
+    });
+
+    it('no propone periodo si ninguno contiene la fecha', async () => {
+        const f = await abrir();
+        expect(f.lista('Periodo')).toHaveValue('');
+    });
+
+    it('propone el periodo de hoy, incluido su último día', async () => {
+        vi.setSystemTime(new Date('2026-02-28T20:00:00Z'));
+        const f = await abrir();
+        expect(f.lista('Periodo')).toHaveValue('2');
+    });
+
+    it('al editar respeta el periodo guardado aunque la fecha sea de otro', async () => {
+        const f = await abrir({ id: 7, fecha: '2026-01-05T15:00:00Z', producto_id: 1, periodo_id: 2, cantidad: 4, tipo: 'entrada' });
+        expect(f.lista('Periodo')).toHaveValue('2');
     });
 });
 
 describe('semana', () => {
     it('no se pide para grano', async () => {
         const f = await abrir();
-        await f.elegir('Arroz');
+        await f.elegir('Producto', 'Arroz');
         expect(f.semana()).toBeNull();
     });
 
     it('en aseo es obligatoria solo si el periodo tiene semanas', async () => {
         const f = await abrir();
-        await f.elegir('Jabón');
-        await f.elegir('Enero');
+        await f.elegir('Producto', 'Jabón');
+        await f.elegir('Periodo', 'Enero');
         await screen.findByRole('option', { name: 'Semana 1' });
         expect(f.semana()).toBeRequired();
 
-        await f.elegir('Febrero');
+        await f.elegir('Periodo', 'Febrero');
         await screen.findByRole('option', { name: 'Sin semanas creadas' });
         expect(f.semana()).not.toBeRequired();
     });
 
     it('en galería siempre es obligatoria en las entradas', async () => {
         const f = await abrir();
-        await f.elegir('Papa');
-        await f.elegir('Febrero');
+        await f.elegir('Producto', 'Papa');
+        await f.elegir('Periodo', 'Febrero');
         await screen.findByRole('option', { name: 'Sin semanas creadas' });
         expect(f.semana()).toBeRequired();
     });
 
     it('se limpia al cambiar de periodo', async () => {
         const f = await abrir();
-        await f.elegir('Jabón');
-        await f.elegir('Enero');
+        await f.elegir('Producto', 'Jabón');
+        await f.elegir('Periodo', 'Enero');
         await screen.findByRole('option', { name: 'Semana 1' });
         await userEvent.selectOptions(f.semana(), '11');
-        await f.elegir('Febrero');
+        await f.elegir('Periodo', 'Febrero');
         await screen.findByRole('option', { name: 'Sin semanas creadas' });
         await userEvent.type(f.cantidad, '2');
-        await f.guardar();
-        await waitFor(() => expect(f.alGuardar).toHaveBeenCalled());
-        expect(f.enviado('POST /movimientos/')).toMatchObject({ periodo_id: 2, semana_id: null });
+        await f.pulsar('Registrar');
+        await waitFor(() => expect(f.alCerrar).toHaveBeenCalled());
+        expect(f.enviados('POST /movimientos/')[0]).toMatchObject({ periodo_id: 2, semana_id: null });
     });
 });
 
 describe('stock', () => {
     it('advierte si la salida supera el stock, pero deja registrarla', async () => {
         const f = await abrir();
-        await f.elegir('Arroz');
-        await f.elegir('Salida');
+        await f.elegir('Producto', 'Arroz');
+        await f.marcar('Salida');
         expect(await screen.findByText('Stock disponible: 10')).toBeInTheDocument();
         await userEvent.type(f.cantidad, '10');
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -104,16 +128,51 @@ describe('stock', () => {
         await userEvent.type(f.cantidad, '12');
         expect(screen.getByRole('status')).toHaveTextContent('supera el stock disponible (10)');
 
-        await f.elegir('Febrero');
-        await f.elegir('Ruta Norte');
-        await f.guardar();
-        await waitFor(() => expect(f.alGuardar).toHaveBeenCalled());
-        expect(f.enviado('POST /movimientos/')).toMatchObject({ cantidad: 12, tipo: 'salida', ruta_nombre: 'Ruta Norte' });
+        await f.elegir('Periodo', 'Febrero');
+        await f.elegir('Ruta de destino', 'Ruta Norte');
+        await f.pulsar('Registrar');
+        await waitFor(() => expect(f.alCerrar).toHaveBeenCalled());
+        expect(f.enviados('POST /movimientos/')[0]).toMatchObject({ cantidad: 12, tipo: 'salida', ruta_nombre: 'Ruta Norte' });
     });
 
     it('no acepta cantidad cero', async () => {
         const f = await abrir();
         await userEvent.type(f.cantidad, '0');
         expect(f.cantidad).toBeInvalid();
+    });
+});
+
+describe('registro', () => {
+    it('«Registrar y añadir otro» conserva periodo y destino, y vacía producto y cantidad', async () => {
+        const f = await abrir();
+        await f.elegir('Producto', 'Arroz');
+        await f.marcar('Salida');
+        await userEvent.type(f.cantidad, '3');
+        await f.elegir('Periodo', 'Febrero');
+        await f.elegir('Ruta de destino', 'Ruta Norte');
+        await f.pulsar('Registrar y añadir otro');
+        await waitFor(() => expect(f.cantidad).toHaveValue(null));
+        expect(f.alCerrar).not.toHaveBeenCalled();
+        expect(f.enviados('POST /movimientos/')).toHaveLength(1);
+        expect(f.lista('Producto')).toHaveValue('');
+        expect(f.lista('Periodo')).toHaveValue('2');
+        expect(f.lista('Ruta de destino')).toHaveValue('Ruta Norte');
+    });
+
+    it('si el servidor lo rechaza, no se pierde lo escrito', async () => {
+        const f = await abrir(null, { 'POST /movimientos/': () => { throw fallo(400, 'El GRANO solo puede tener una entrada por periodo.'); } });
+        await f.elegir('Producto', 'Arroz');
+        await userEvent.type(f.cantidad, '3');
+        await f.elegir('Periodo', 'Febrero');
+        await f.pulsar('Registrar');
+        await waitFor(() => expect(f.enviados('POST /movimientos/')).toHaveLength(1));
+        await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Registrar' })).toBeEnabled());
+        expect(f.alCerrar).not.toHaveBeenCalled();
+        expect(f.cantidad).toHaveValue(3);
+    });
+
+    it('conserva la ruta de un movimiento aunque ya no esté en el catálogo', async () => {
+        const f = await abrir({ id: 7, fecha: '2026-01-05T15:00:00Z', producto_id: 1, periodo_id: 1, cantidad: 4, tipo: 'salida', destino_tipo: 'ruta', ruta_nombre: 'Ruta Vieja' });
+        expect(f.lista('Ruta de destino')).toHaveValue('Ruta Vieja');
     });
 });

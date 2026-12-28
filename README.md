@@ -17,22 +17,22 @@ Interfaz web del sistema de inventario: dashboard de existencias, registro de en
 
 ## 🛠️ Stack
 
-React 19 · Vite 7 · Tailwind CSS 4 · React Router 7 · Axios · Lucide Icons · React Hot Toast · Vitest · desplegado en Vercel
+React 19 · Vite 7 · Tailwind CSS 4 · React Router 7 · TanStack Query · Axios · Lucide Icons · React Hot Toast · Vitest · desplegado en Vercel
 
 ## 🗂️ Estructura
 
 ```
 src/
-├── api/          # cliente Axios (URL de la API y token de sesión)
+├── api/          # cliente Axios y consultas con memoria (TanStack Query)
 ├── context/      # sesión del usuario
-├── hooks/        # lógica de datos: useProductos, useMovimientos, usePeriodos, useRutas...
 ├── components/   # dashboard, productos, movimientos, configuracion, ui
 ├── layouts/      # layout principal con navegación
-├── pages/        # Login, Dashboard, Productos, Movimientos, Configuracion
+├── lib/          # formato de números y fechas, filtros en la dirección, categorías
+├── pages/        # Login, Dashboard, Periodo, Productos, Movimientos, Configuracion
 └── pruebas/      # pruebas automáticas
 ```
 
-La lógica de consumo de la API vive en **custom hooks**, así que las páginas solo se encargan de mostrar los datos.
+Las páginas leen con `useDatos`/`usePagina` y modifican con `useAccion` (`src/api/consultas.js`), que se encargan de la memoria, los reintentos, los avisos y la actualización de lo que está en pantalla. Los colores y estilos comunes están en `src/index.css`.
 
 ## 🚀 Cómo ejecutarlo
 

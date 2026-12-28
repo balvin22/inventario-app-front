@@ -1,0 +1,6 @@
+import { createContext, useContext } from 'react';
+
+export const ConfirmarContext = createContext(null);
+
+/** Devuelve confirmar({ titulo, detalle, accion }) → promesa con true o false. */
+export const useConfirmar = () => useContext(ConfirmarContext);

@@ -1,99 +1,66 @@
-import { Plus, Search, X } from 'lucide-react';
-import { Toaster } from 'react-hot-toast';
-import Modal from '../components/Modal';
-
-// Componentes UI
-import StatsCards from '../components/productos/StatsCards';
-import ProductTable from '../components/productos/ProductTable';
-import ProductForm from '../components/productos/ProductForm';
-
-// Hook de Lógica
-import { useProductos } from '../hooks/useProductos';
+import { useState } from 'react';
+import { Plus } from 'lucide-react';
+import api from '../api/axios';
+import { useAccion, useDatos, usePagina } from '../api/consultas';
 import { useAuth } from '../context/AuthContext';
+import { CATEGORIAS } from '../lib/categorias';
+import { useFiltros } from '../lib/useFiltros';
+import ProductForm from '../components/productos/ProductForm';
+import ProductTable from '../components/productos/ProductTable';
+import Buscador from '../components/ui/Buscador';
+import Cabecera from '../components/ui/Cabecera';
+import Modal from '../components/ui/Modal';
+import Paginacion from '../components/ui/Paginacion';
+import Panel from '../components/ui/Panel';
+import { useConfirmar } from '../components/ui/ConfirmarContext';
+
+const PESTANAS = [['', 'all', 'Todos'], ...Object.entries(CATEGORIAS).map(([id, c]) => [id, id, c.nombre])];
 
 export default function Productos() {
     const { esAdmin } = useAuth();
-    // Extraemos todo lo necesario del Hook
-    const {
-        productos, stats, loading,
-        page, setPage, totalPages,
-        filterCategory, setFilterCategory,
-        searchTerm, setSearchTerm,
-        showModal, setShowModal,
-        formData, setFormData, editingId,
-        abrirModalCrear, abrirModalEditar,
-        guardarProducto, eliminarProducto
-    } = useProductos();
+    const confirmar = useConfirmar();
+    const { filtros, pagina, cambiar, irAPagina, limpiar, hayFiltros } = useFiltros(['buscar', 'categoria']);
+    const [enEdicion, setEnEdicion] = useState(null); // {} al crear, el producto al editar
+
+    const consulta = usePagina('/productos/', {
+        page: pagina, limit: 15, search: filtros.buscar || undefined, categoria: filtros.categoria || undefined,
+    });
+    const { data: conteo } = useDatos('/productos/stats');
+    const productos = consulta.data?.data ?? [];
+
+    const borrado = useAccion((p) => api.delete(`/productos/${p.id}`), { exito: 'Producto eliminado', error: 'No se pudo eliminar el producto' });
+    const eliminar = async (p) => {
+        if (await confirmar({ titulo: 'Eliminar producto', detalle: `«${p.nombre}» se quitará del catálogo. Esta acción no se puede deshacer.`, accion: 'Eliminar' })) borrado.mutate(p);
+    };
+    const nuevo = esAdmin && <button type="button" onClick={() => setEnEdicion({})} className="btn btn-primario"><Plus size={18} aria-hidden="true" /> Nuevo producto</button>;
 
     return (
-        <div className="space-y-6 animate-in fade-in duration-500 pb-20">
-            <Toaster position="top-right" />
-            
-            {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h2 className="text-2xl font-bold text-slate-800 tracking-tight">Inventario</h2>
-                    <p className="text-slate-500">Gestiona el catálogo maestro.</p>
+        <div className="space-y-6">
+            <Cabecera titulo="Productos" detalle="Catálogo de lo que entra y sale de la bodega.">{nuevo}</Cabecera>
+
+            <div className="flex flex-col lg:flex-row gap-3 lg:items-center justify-between">
+                <div role="group" aria-label="Categoría" className="flex gap-2 -mx-4 px-4 py-1 overflow-x-auto sm:mx-0 sm:px-1">
+                    {PESTANAS.map(([id, clave, nombre]) => (
+                        <button key={clave} type="button" aria-pressed={filtros.categoria === id} onClick={() => cambiar({ categoria: id })}
+                            className="btn btn-claro shrink-0 rounded-full aria-pressed:bg-marca-700 aria-pressed:border-marca-700 aria-pressed:text-white enabled:aria-pressed:hover:bg-marca-800">
+                            {nombre} {conteo && <span className="font-normal opacity-75 tabular-nums">{conteo[clave]}</span>}
+                        </button>
+                    ))}
                 </div>
-                {esAdmin && <button 
-                    onClick={abrirModalCrear} 
-                    className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-xl flex justify-center items-center gap-2 transition-all shadow-lg shadow-blue-200 font-medium active:scale-95"
-                >
-                    <Plus size={20} /> Nuevo Producto
-                </button>}
+                <div className="lg:w-80"><Buscador valor={filtros.buscar} onBuscar={(buscar) => cambiar({ buscar })} placeholder="Buscar producto" /></div>
             </div>
 
-            {/* TARJETAS DE ESTADÍSTICAS Y FILTROS */}
-            <StatsCards 
-                stats={stats} 
-                filterCategory={filterCategory} 
-                setFilterCategory={setFilterCategory} 
-                setPage={setPage} 
-            />
+            <Panel consulta={consulta} vacio={productos.length === 0}
+                titulo={hayFiltros ? 'Ningún producto coincide' : 'El catálogo está vacío'}
+                detalle={hayFiltros ? 'Prueba con otra búsqueda o categoría.' : 'Agrega el primer producto para empezar.'}
+                accion={hayFiltros ? <button type="button" onClick={limpiar} className="btn btn-claro">Quitar filtros</button> : nuevo}
+                pie={<Paginacion page={pagina} totalPages={consulta.data?.total_pages ?? 0} setPage={irAPagina} loading={consulta.isFetching} />}>
+                <ProductTable productos={productos} onEdit={esAdmin ? setEnEdicion : undefined} onDelete={esAdmin ? eliminar : undefined} />
+            </Panel>
 
-            {/* BARRA DE BÚSQUEDA */}
-            <div className="bg-white p-2 rounded-xl border border-slate-200 shadow-sm flex items-center gap-2">
-                <div className="flex-1 relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-                    <input 
-                        type="text" placeholder={`Buscar en ${filterCategory === 'all' ? 'todo' : filterCategory}...`}
-                        className="w-full pl-10 pr-4 py-2 bg-transparent outline-none text-slate-700 placeholder:text-slate-400 text-sm"
-                        value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} 
-                    />
-                </div>
-                {filterCategory !== 'all' && (
-                    <button 
-                        onClick={() => { setFilterCategory('all'); setPage(1); }}
-                        className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg flex items-center gap-1 text-xs font-medium"
-                    >
-                        <X size={16}/> Limpiar
-                    </button>
-                )}
-            </div>
-
-            {/* TABLA DE PRODUCTOS */}
-            <ProductTable 
-                productos={productos}
-                loading={loading}
-                page={page}
-                setPage={setPage}
-                totalPages={totalPages}
-                onEdit={esAdmin ? abrirModalEditar : undefined}
-                onDelete={esAdmin ? eliminarProducto : undefined}
-            />
-
-            {/* MODAL */}
-            {showModal && (
-                <Modal 
-                    title={editingId ? "Editar Producto" : "Nuevo Producto"} 
-                    onClose={() => setShowModal(false)}
-                >
-                    <ProductForm 
-                        formData={formData} 
-                        setFormData={setFormData} 
-                        onSave={guardarProducto} 
-                        isEditing={!!editingId} 
-                    />
+            {enEdicion && (
+                <Modal titulo={enEdicion.id ? 'Editar producto' : 'Nuevo producto'} onClose={() => setEnEdicion(null)}>
+                    <ProductForm producto={enEdicion} onClose={() => setEnEdicion(null)} />
                 </Modal>
             )}
         </div>

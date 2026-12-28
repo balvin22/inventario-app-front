@@ -1,340 +1,172 @@
-import { useState, useEffect } from 'react';
-import { Save, X, Loader2, Calendar, AlertTriangle } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Loader2, Truck, User } from 'lucide-react';
 import api from '../api/axios';
-import toast from 'react-hot-toast';
+import { useAccion, useDatos, usePeriodos, useProductosTodos, useRutas, useSemanas } from '../api/consultas';
+import { CATEGORIAS } from '../lib/categorias';
+import { aFechaLocalInput, formatearNumero } from '../lib/formato';
+import Campo from './ui/Campo';
+import Modal from './ui/Modal';
+import Segmentos from './ui/Segmentos';
 
-// Convierte una fecha a hora local en el formato de datetime-local (YYYY-MM-DDTHH:mm)
-const aFechaLocalInput = (valor) => {
-    const fecha = new Date(valor);
-    fecha.setMinutes(fecha.getMinutes() - fecha.getTimezoneOffset());
-    return fecha.toISOString().slice(0, 16);
+const TIPOS = [{ valor: 'entrada', texto: 'Entrada', icono: ArrowDownLeft }, { valor: 'salida', texto: 'Salida', icono: ArrowUpRight }];
+const DESTINOS = [{ valor: 'ruta', texto: 'Ruta', icono: Truck }, { valor: 'tercero', texto: 'Tercero', icono: User }];
+
+/** Periodo que contiene la fecha indicada (YYYY-MM-DD…); se compara por día. */
+const periodoDe = (periodos, fecha) => {
+    const dia = fecha.slice(0, 10);
+    return periodos.find((p) => p.fecha_inicio.slice(0, 10) <= dia && dia <= p.fecha_fin.slice(0, 10))?.id ?? '';
 };
 
-export default function MovimientoForm({ onClose, onSuccess, initialData }) {
-    const [productos, setProductos] = useState([]);
-    const [periodos, setPeriodos] = useState([]);
-    const [semanas, setSemanas] = useState([]);
-    const [rutas, setRutas] = useState([]);
-    const [loading, setLoading] = useState(false);
-    const [stock, setStock] = useState({ productoId: null, valor: 0 });
+export default function MovimientoForm({ onClose, initialData }) {
+    const { data: productos = [], isPending: cargandoProductos } = useProductosTodos();
+    const { data: periodos = [] } = usePeriodos();
+    const { data: rutas = [] } = useRutas();
+    const selectorProducto = useRef(null);
 
-    const [formData, setFormData] = useState({
-        fecha: '', // <--- NUEVO: Estado para la fecha
-        producto_id: '',
-        tipo: 'entrada', 
-        cantidad: '',
-        periodo_id: '',
-        semana_id: '',
-        destino_tipo: 'ruta', 
-        ruta_nombre: '',
-        nota_terceros: ''
-    });
+    const [datos, setDatos] = useState(() => ({
+        fecha: aFechaLocalInput(initialData?.fecha ?? new Date()),
+        producto_id: initialData?.producto_id ?? '',
+        tipo: initialData?.tipo ?? 'entrada',
+        cantidad: initialData?.cantidad ?? '',
+        periodo_id: initialData?.periodo_id ?? null, // null: todavía no se ha elegido
+        semana_id: initialData?.semana_id ?? '',
+        destino_tipo: initialData?.destino_tipo ?? 'ruta',
+        ruta_nombre: initialData?.ruta_nombre ?? '',
+        nota_terceros: initialData?.nota_terceros ?? '',
+    }));
+    const cambiar = (cambios) => setDatos((previos) => ({ ...previos, ...cambios }));
+    const alCambiar = (e) => cambiar({ [e.target.name]: e.target.value });
 
-    // 1. CARGAR DATOS INICIALES (CATÁLOGOS)
-    useEffect(() => {
-        const cargarDatos = async () => {
-            try {
-                const [resProd, resPer, resRutas] = await Promise.all([
-                    api.get('/productos/', { params: { limit: 1000 } }),
-                    api.get('/periodos/'),
-                    api.get('/rutas/')
-                ]);
+    const esSalida = datos.tipo === 'salida';
+    const aRuta = datos.destino_tipo === 'ruta';
+    // Se propone el periodo de la fecha hasta que se elija otro
+    const periodoId = datos.periodo_id ?? periodoDe(periodos, datos.fecha);
 
-                const listaProductos = resProd.data.data || resProd.data;
-                setProductos(Array.isArray(listaProductos) ? listaProductos : []);
-                setPeriodos(resPer.data);
-                setRutas(resRutas.data);
-            } catch (error) {
-                console.error(error);
-                toast.error("Error cargando datos del formulario");
-            }
-        };
-        cargarDatos();
-    }, []);
+    // Galería y aseo se controlan por semana. En aseo solo es obligatoria si el periodo tiene semanas creadas
+    const categoria = productos.find((p) => p.id === Number(datos.producto_id))?.categoria;
+    const usaSemana = categoria === 'galeria' || categoria === 'aseo';
+    const { data: semanas = [], isPending: cargandoSemanas } = useSemanas(periodoId);
+    const semanaObligatoria = !esSalida && (categoria === 'galeria' || semanas.length > 0);
+    const semanaVacia = periodoId && !cargandoSemanas && semanas.length === 0 ? 'Sin semanas creadas' : 'Seleccionar…';
 
-    // 2. CARGAR DATOS SI ES EDICIÓN
-    useEffect(() => {
-        if (initialData) {
-            const fechaFormateada = aFechaLocalInput(initialData.fecha);
+    // Solo advierte en las salidas; no bloquea el registro
+    const { data: stock } = useDatos(`/productos/${datos.producto_id}/stock`, { excluir_movimiento_id: initialData?.id },
+        { enabled: esSalida && Boolean(datos.producto_id), staleTime: 0 });
+    const disponible = esSalida && datos.producto_id ? stock?.stock_actual : undefined;
+    const superaStock = disponible !== undefined && Number(datos.cantidad) > disponible;
 
-            setFormData({
-                fecha: fechaFormateada, // <--- Asignamos la fecha formateada
-                producto_id: initialData.producto_id,
-                cantidad: initialData.cantidad,
-                tipo: initialData.tipo,
-                periodo_id: initialData.periodo_id,
-                semana_id: initialData.semana_id || "",
-                destino_tipo: initialData.destino_tipo || "ruta",
-                ruta_nombre: initialData.ruta_nombre || "",
-                nota_terceros: initialData.nota_terceros || "",
-            });
+    // La ruta de un movimiento antiguo puede haberse eliminado del catálogo
+    const nombresRutas = rutas.map((r) => r.nombre);
+    if (datos.ruta_nombre && !nombresRutas.includes(datos.ruta_nombre)) nombresRutas.push(datos.ruta_nombre);
 
-            if (initialData.periodo_id) {
-                api.get(`/periodos/${initialData.periodo_id}/semanas`)
-                    .then(res => setSemanas(res.data))
-                    .catch(() => setSemanas([]));
-            }
-        } else {
-            // <--- NUEVO: Si es registro nuevo, asignar fecha actual local
-            setFormData(prev => ({ 
-                ...prev, 
-                fecha: aFechaLocalInput(new Date())
-            }));
+    const guardado = useAccion(
+        ({ cuerpo }) => (initialData ? api.patch(`/movimientos/${initialData.id}`, cuerpo) : api.post('/movimientos/', cuerpo)),
+        {
+            exito: initialData ? 'Movimiento actualizado' : 'Movimiento registrado',
+            error: 'No se pudo guardar el movimiento',
+            alTerminar: ({ otro }) => {
+                if (!otro) return onClose();
+                // Se conservan fecha, tipo, periodo y destino para registrar varios seguidos
+                cambiar({ producto_id: '', cantidad: '' });
+                selectorProducto.current?.focus();
+            },
         }
-    }, [initialData]);
+    );
 
-    // 3. STOCK DISPONIBLE (solo para advertir en las salidas; no bloquea el registro)
-    const productoSalida = formData.tipo === 'salida' ? formData.producto_id : '';
-    const movimientoId = initialData?.id;
-    useEffect(() => {
-        if (!productoSalida) return;
-        let vigente = true;
-        api.get(`/productos/${productoSalida}/stock`, { params: { excluir_movimiento_id: movimientoId } })
-            .then(res => { if (vigente) setStock({ productoId: productoSalida, valor: res.data.stock_actual }); })
-            .catch(error => console.error('No se pudo consultar el stock', error));
-        return () => { vigente = false; };
-    }, [productoSalida, movimientoId]);
-
-    const stockConocido = productoSalida !== '' && stock.productoId === productoSalida;
-    const superaStock = stockConocido && parseFloat(formData.cantidad) > stock.valor;
-
-    const handlePeriodoChange = (e) => {
-        const pid = e.target.value;
-        // La semana elegida pertenece al periodo anterior
-        setFormData({ ...formData, periodo_id: pid, semana_id: '' });
-        if (pid) {
-            api.get(`/periodos/${pid}/semanas`)
-                .then(res => setSemanas(res.data))
-                .catch(() => setSemanas([]));
-        } else {
-            setSemanas([]);
-        }
-    };
-
-    // Galería y aseo se controlan por semana
-    const categoria = productos.find(p => p.id === parseInt(formData.producto_id))?.categoria;
-    const usaSemana = () => ['galeria', 'aseo'].includes(categoria);
-    // En aseo solo es obligatoria si el periodo tiene semanas creadas
-    const semanaObligatoria = formData.tipo === 'entrada' && (categoria === 'galeria' || semanas.length > 0);
-
-    const handleSubmit = async (e) => {
+    const enviar = (e) => {
         e.preventDefault();
-        setLoading(true);
-        try {
-            const payload = { 
-                ...formData,
-                // <--- NUEVO: Convertir fecha de vuelta a ISO string completo para el backend
-                fecha: new Date(formData.fecha).toISOString(),
-                
-                producto_id: parseInt(formData.producto_id),
-                cantidad: parseFloat(formData.cantidad),
-                periodo_id: parseInt(formData.periodo_id),
-                semana_id: formData.semana_id ? parseInt(formData.semana_id) : null
-            };
-            
-            if (!usaSemana()) payload.semana_id = null;
-            
-            if (payload.tipo === 'entrada') {
-                payload.destino_tipo = null;
-                payload.ruta_nombre = null;
-                payload.nota_terceros = null;
-            } else {
-                if (payload.destino_tipo === 'ruta') payload.nota_terceros = null;
-                if (payload.destino_tipo === 'tercero') payload.ruta_nombre = null;
-            }
-
-            if (initialData) {
-                await api.patch(`/movimientos/${initialData.id}`, payload);
-                toast.success('Movimiento actualizado');
-            } else {
-                await api.post('/movimientos/', payload);
-                toast.success('Movimiento registrado');
-            }
-            
-            onSuccess(); 
-            onClose(); 
-        } catch (error) {
-            console.error(error);
-            let msg = "Error al guardar";
-            const detail = error.response?.data?.detail;
-            if (Array.isArray(detail)) {
-                msg = detail[0].msg.replace('Value error, ', '');
-            } else if (typeof detail === 'string') {
-                msg = detail;
-            }
-            toast.error(msg);
-        } finally {
-            setLoading(false);
-        }
+        if (guardado.isPending) return;
+        guardado.mutate({
+            otro: e.nativeEvent.submitter?.name === 'otro',
+            cuerpo: {
+                fecha: new Date(datos.fecha).toISOString(),
+                producto_id: Number(datos.producto_id),
+                tipo: datos.tipo,
+                cantidad: Number(datos.cantidad),
+                periodo_id: Number(periodoId),
+                semana_id: usaSemana && datos.semana_id ? Number(datos.semana_id) : null,
+                destino_tipo: esSalida ? datos.destino_tipo : null,
+                ruta_nombre: esSalida && aRuta ? datos.ruta_nombre : null,
+                nota_terceros: esSalida && !aRuta ? datos.nota_terceros : null,
+            },
+        });
     };
 
     return (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex justify-center items-center z-50 p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in duration-200">
-                
-                <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
-                    <h3 className="font-bold text-lg text-slate-800">
-                        {initialData ? 'Editar Movimiento' : 'Registrar Movimiento'}
-                    </h3>
-                    <button onClick={onClose} className="text-slate-400 hover:text-red-500 transition-colors">
-                        <X size={20} />
-                    </button>
+        <Modal titulo={initialData ? 'Editar movimiento' : 'Registrar movimiento'} onClose={onClose} ancho="sm:max-w-lg">
+            <form onSubmit={enviar} className="space-y-5">
+                <Segmentos etiqueta="Tipo" nombre="tipo" valor={datos.tipo} onChange={(tipo) => cambiar({ tipo })} opciones={TIPOS} />
+
+                <div className="grid sm:grid-cols-[1fr_9rem] gap-4">
+                    <Campo etiqueta="Producto">
+                        <select ref={selectorProducto} name="producto_id" required value={datos.producto_id} onChange={alCambiar} className="campo" data-inicial>
+                            <option value="">{cargandoProductos ? 'Cargando…' : 'Seleccionar…'}</option>
+                            {Object.entries(CATEGORIAS).map(([id, c]) => (
+                                <optgroup key={id} label={c.nombre}>
+                                    {productos.filter((p) => p.categoria === id).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                                </optgroup>
+                            ))}
+                        </select>
+                    </Campo>
+                    <Campo etiqueta="Cantidad">
+                        <input type="number" name="cantidad" inputMode="decimal" step="0.01" min="0.01" required value={datos.cantidad} onChange={alCambiar} className="campo" />
+                    </Campo>
                 </div>
 
-                <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto custom-scrollbar">
-                    
-                    {/* --- NUEVO CAMPO: FECHA --- */}
-                    <div>
-                        <label className="block text-sm font-medium text-slate-600 mb-1">Fecha y Hora</label>
-                        <div className="relative">
-                            <Calendar size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                            <input 
-                                type="datetime-local"
-                                className="w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-100 outline-none text-slate-700"
-                                value={formData.fecha}
-                                onChange={e => setFormData({...formData, fecha: e.target.value})}
-                                required
-                            />
-                        </div>
-                    </div>
-                    {/* -------------------------- */}
+                {disponible !== undefined && !superaStock && <p className="-mt-2 text-sm text-stone-600">Stock disponible: {formatearNumero(disponible)}</p>}
+                {superaStock && (
+                    <p role="status" className="flex items-start gap-2 -mt-2 px-3 py-2.5 rounded-lg bg-amber-100 text-sm text-amber-900">
+                        <AlertTriangle size={18} className="shrink-0" aria-hidden="true" />
+                        <span>La salida supera el stock disponible ({formatearNumero(disponible)}). Puedes registrarla de todos modos.</span>
+                    </p>
+                )}
 
-                    <div className="grid grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-sm font-medium text-slate-600 mb-1">Producto</label>
-                            <select 
-                                className="w-full p-2 border rounded-lg bg-white focus:ring-2 focus:ring-blue-100 outline-none"
-                                value={formData.producto_id}
-                                onChange={e => setFormData({...formData, producto_id: e.target.value})}
-                                required
-                            >
-                                <option value="">Seleccionar...</option>
-                                {productos.map(p => (
-                                    <option key={p.id} value={p.id}>{p.nombre}</option>
-                                ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-slate-600 mb-1">Tipo</label>
-                            <select 
-                                className="w-full p-2 border rounded-lg bg-white focus:ring-2 focus:ring-blue-100 outline-none"
-                                value={formData.tipo}
-                                onChange={e => setFormData({...formData, tipo: e.target.value})}
-                            >
-                                <option value="entrada">📥 Entrada</option>
-                                <option value="salida">📤 Salida</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium text-slate-600 mb-1">Cantidad</label>
-                        <input 
-                            type="number" 
-                            step="0.01"
-                            min="0.01"
-                            className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-100 outline-none"
-                            value={formData.cantidad}
-                            onChange={e => setFormData({...formData, cantidad: e.target.value})}
-                            required
-                        />
-                        {stockConocido && !superaStock && (
-                            <p className="text-xs text-slate-500 mt-1">Stock disponible: {stock.valor}</p>
-                        )}
-                        {superaStock && (
-                            <p role="status" className="flex items-start gap-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2">
-                                <AlertTriangle size={16} className="shrink-0 mt-0.5" />
-                                <span>La salida supera el stock disponible ({stock.valor}). Puedes registrarla de todos modos.</span>
-                            </p>
-                        )}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl border border-slate-100">
-                        <div>
-                            <label className="block text-sm font-medium text-slate-600 mb-1">Periodo</label>
-                            <select 
-                                className="w-full p-2 border rounded-lg bg-white outline-none"
-                                value={formData.periodo_id}
-                                onChange={handlePeriodoChange}
-                                required
-                            >
-                                <option value="">Seleccionar...</option>
-                                {periodos.map(p => (
-                                    <option key={p.id} value={p.id}>{p.nombre}</option>
-                                ))}
-                            </select>
-                        </div>
-
-                        {usaSemana() && (
-                            <div>
-                                <label className="block text-sm font-medium text-slate-600 mb-1">Semana</label>
-                                <select 
-                                    className="w-full p-2 border rounded-lg bg-white outline-none"
-                                    value={formData.semana_id}
-                                    onChange={e => setFormData({...formData, semana_id: e.target.value})}
-                                    required={semanaObligatoria}
-                                >
-                                    <option value="">{formData.periodo_id && semanas.length === 0 ? 'Sin semanas creadas' : 'Seleccionar...'}</option>
-                                    {semanas.map(s => (
-                                        <option key={s.id} value={s.id}>Semana {s.numero}</option>
-                                    ))}
+                {esSalida && (
+                    <div className="space-y-4">
+                        <Segmentos etiqueta="Destino" nombre="destino_tipo" valor={datos.destino_tipo} onChange={(destino_tipo) => cambiar({ destino_tipo })} opciones={DESTINOS} />
+                        {aRuta ? (
+                            <Campo etiqueta="Ruta de destino">
+                                <select name="ruta_nombre" required value={datos.ruta_nombre} onChange={alCambiar} className="campo">
+                                    <option value="">Seleccionar…</option>
+                                    {nombresRutas.map((nombre) => <option key={nombre} value={nombre}>{nombre}</option>)}
                                 </select>
-                            </div>
+                            </Campo>
+                        ) : (
+                            <Campo etiqueta="Quién lo recibe o motivo">
+                                <textarea name="nota_terceros" required rows={2} value={datos.nota_terceros} onChange={alCambiar} className="campo resize-none" />
+                            </Campo>
                         )}
                     </div>
+                )}
 
-                    {formData.tipo === 'salida' && (
-                        <div className="p-4 bg-red-50 rounded-xl border border-red-100 animate-in slide-in-from-top-2">
-                            <h4 className="text-sm font-bold text-red-800 mb-3 uppercase tracking-wider">Detalles de Salida</h4>
-                            
-                            <div className="mb-3">
-                                <label className="block text-sm font-medium text-red-700 mb-1">Destino</label>
-                                <div className="flex gap-4">
-                                    <label className="flex items-center gap-2 cursor-pointer">
-                                        <input type="radio" name="destino" value="ruta" checked={formData.destino_tipo === 'ruta'} onChange={() => setFormData({...formData, destino_tipo: 'ruta'})} className="text-red-600 focus:ring-red-500" />
-                                        <span className="text-sm text-slate-700">Ruta</span>
-                                    </label>
-                                    <label className="flex items-center gap-2 cursor-pointer">
-                                        <input type="radio" name="destino" value="tercero" checked={formData.destino_tipo === 'tercero'} onChange={() => setFormData({...formData, destino_tipo: 'tercero'})} className="text-red-600 focus:ring-red-500" />
-                                        <span className="text-sm text-slate-700">Tercero</span>
-                                    </label>
-                                </div>
-                            </div>
-
-                            {formData.destino_tipo === 'ruta' ? (
-                                <div>
-                                    <label className="block text-sm font-medium text-red-700 mb-1">Ruta</label>
-                                    <select 
-                                        className="w-full p-2 border border-red-200 rounded-lg focus:ring-2 focus:ring-red-200 outline-none bg-white"
-                                        value={formData.ruta_nombre}
-                                        onChange={e => setFormData({...formData, ruta_nombre: e.target.value})}
-                                        required
-                                    >
-                                        <option value="">-- Elige una ruta --</option>
-                                        {rutas.map(r => (
-                                            <option key={r.id} value={r.nombre}>{r.nombre}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                            ) : (
-                                <div>
-                                    <label className="block text-sm font-medium text-red-700 mb-1">Nota</label>
-                                    <textarea placeholder="Motivo..." className="w-full p-2 border border-red-200 rounded-lg focus:ring-2 focus:ring-red-200 outline-none h-20 resize-none" value={formData.nota_terceros} onChange={e => setFormData({...formData, nota_terceros: e.target.value})} required />
-                                </div>
-                            )}
-                        </div>
+                <div className="grid sm:grid-cols-2 gap-4">
+                    <Campo etiqueta="Fecha y hora" className={usaSemana ? 'sm:col-span-2' : ''}>
+                        <input type="datetime-local" name="fecha" required value={datos.fecha} onChange={alCambiar} className="campo" />
+                    </Campo>
+                    <Campo etiqueta="Periodo">
+                        {/* La semana elegida pertenece al periodo anterior */}
+                        <select name="periodo_id" required value={periodoId} onChange={(e) => cambiar({ periodo_id: e.target.value, semana_id: '' })} className="campo">
+                            <option value="">Seleccionar…</option>
+                            {periodos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                        </select>
+                    </Campo>
+                    {usaSemana && (
+                        <Campo etiqueta="Semana" opcional={!semanaObligatoria}>
+                            <select name="semana_id" required={semanaObligatoria} value={datos.semana_id} onChange={alCambiar} className="campo">
+                                <option value="">{semanaVacia}</option>
+                                {semanas.map((s) => <option key={s.id} value={s.id}>Semana {s.numero}</option>)}
+                            </select>
+                        </Campo>
                     )}
+                </div>
 
-                    <button 
-                        type="submit" 
-                        disabled={loading}
-                        className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-medium flex justify-center items-center gap-2 transition-all shadow-lg shadow-blue-200 disabled:opacity-70 disabled:cursor-not-allowed"
-                    >
-                        {loading ? <Loader2 size={20} className="animate-spin" /> : <Save size={20} />}
-                        {initialData ? 'Guardar Cambios' : 'Registrar Movimiento'}
+                <div className="flex flex-col sm:flex-row-reverse gap-3 pt-1">
+                    <button type="submit" disabled={guardado.isPending} className="btn btn-primario flex-1">
+                        {guardado.isPending && <Loader2 size={18} className="animate-spin" aria-hidden="true" />} {initialData ? 'Guardar cambios' : 'Registrar'}
                     </button>
-                </form>
-            </div>
-        </div>
+                    {!initialData && <button type="submit" name="otro" disabled={guardado.isPending} className="btn btn-claro flex-1">Registrar y añadir otro</button>}
+                </div>
+            </form>
+        </Modal>
     );
 }

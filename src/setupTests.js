@@ -6,3 +6,6 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
 });
+
+// jsdom no implementa el desplazamiento
+window.scrollTo = () => {};

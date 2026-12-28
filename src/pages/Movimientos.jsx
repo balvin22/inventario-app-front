@@ -1,89 +1,67 @@
+import { useState } from 'react';
 import { Plus } from 'lucide-react';
-import { Toaster } from 'react-hot-toast';
-import MovimientoForm from '../components/MovimientoForm';
-
-// Componentes Visuales
-import MovimientosToolbar from '../components/movimientos/MovimientosToolbar';
-import MovimientosTable from '../components/movimientos/MovimientosTable';
-
-// Hook de Lógica
-import { useMovimientos } from '../hooks/useMovimientos';
+import api from '../api/axios';
+import { useAccion, usePagina, usePeriodos, useProductosTodos } from '../api/consultas';
 import { useAuth } from '../context/AuthContext';
+import { formatearNumero, plural } from '../lib/formato';
+import { useFiltros } from '../lib/useFiltros';
+import MovimientoForm from '../components/MovimientoForm';
+import MovimientosTable from '../components/movimientos/MovimientosTable';
+import MovimientosToolbar from '../components/movimientos/MovimientosToolbar';
+import Cabecera from '../components/ui/Cabecera';
+import Paginacion from '../components/ui/Paginacion';
+import Panel from '../components/ui/Panel';
+import { useConfirmar } from '../components/ui/ConfirmarContext';
+
+const TERCEROS = '__tercero__';
 
 export default function Movimientos() {
     const { esAdmin } = useAuth();
-    const {
-        // Datos
-        movimientos, periodos, rutas, semanasOptions, totalRecords,
-        // Paginación
-        page, setPage, totalPages, loading,
-        // Filtros
-        filterType, setFilterType,
-        searchTerm, setSearchTerm,
-        selectedPeriodo, setSelectedPeriodo,
-        selectedSemana, setSelectedSemana,
-        selectedRuta, setSelectedRuta,
-        limpiarFiltros,
-        // UI Modal & Acciones
-        showModal, setShowModal,
-        movimientoAEditar,
-        handleCrear, handleEditar, handleEliminar, handleSuccessForm,
-        // Helpers
-        getProdName, getPeriodoName
-    } = useMovimientos();
+    const confirmar = useConfirmar();
+    const { filtros, pagina, cambiar, irAPagina, limpiar, hayFiltros } = useFiltros(['tipo', 'buscar', 'periodo', 'semana', 'destino']);
+    const [enEdicion, setEnEdicion] = useState(null); // {} al crear, el movimiento al editar
+
+    const { data: productos = [] } = useProductosTodos();
+    const { data: periodos = [] } = usePeriodos();
+    const nombres = new Map(productos.map((p) => [p.id, p.nombre]));
+    const nombreProducto = (id) => nombres.get(id) ?? (productos.length ? 'Producto desconocido' : '…');
+    const nombrePeriodo = (id) => periodos.find((p) => p.id === id)?.nombre ?? '';
+
+    const consulta = usePagina('/movimientos/', {
+        page: pagina, limit: 15,
+        search: filtros.buscar || undefined,
+        tipo: filtros.tipo || undefined,
+        periodo_id: filtros.periodo || undefined,
+        semana_id: filtros.semana || undefined,
+        destino_tipo: filtros.destino === TERCEROS ? 'tercero' : undefined,
+        ruta_nombre: filtros.destino && filtros.destino !== TERCEROS ? filtros.destino : undefined,
+    });
+    const movimientos = consulta.data?.data ?? [];
+
+    const borrado = useAccion((m) => api.delete(`/movimientos/${m.id}`), { exito: 'Movimiento eliminado', error: 'No se pudo eliminar el movimiento' });
+    const eliminar = async (m) => {
+        const detalle = `Se eliminará la ${m.tipo} de ${formatearNumero(m.cantidad)} de «${nombreProducto(m.producto_id)}» y cambiarán las existencias. Esta acción no se puede deshacer.`;
+        if (await confirmar({ titulo: 'Eliminar movimiento', detalle, accion: 'Eliminar' })) borrado.mutate(m);
+    };
 
     return (
-        <div className="space-y-6 animate-in fade-in duration-500 pb-20">
-            <Toaster position="top-right" />
-            
-            {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h2 className="text-2xl font-bold text-slate-800 tracking-tight">Bitácora</h2>
-                    <p className="text-slate-500 text-sm">
-                        Total registros: <span className="font-semibold text-slate-700">{totalRecords}</span>
-                    </p>
-                </div>
-                <button 
-                    onClick={handleCrear}
-                    className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-xl flex justify-center items-center gap-2 transition-all shadow-lg shadow-blue-200 font-medium active:scale-95"
-                >
-                    <Plus size={20} /> Registrar Movimiento
-                </button>
-            </div>
+        <div className="space-y-6">
+            <Cabecera titulo="Movimientos" detalle={consulta.data ? plural(consulta.data.total, 'registro', 'registros') + (hayFiltros ? ' con estos filtros' : ' en total') : 'Entradas y salidas de la bodega'}>
+                <button type="button" onClick={() => setEnEdicion({})} className="btn btn-primario"><Plus size={18} aria-hidden="true" /> Registrar movimiento</button>
+            </Cabecera>
 
-            {/* BARRA DE HERRAMIENTAS */}
-            <MovimientosToolbar 
-                filterType={filterType} setFilterType={setFilterType}
-                setPage={setPage}
-                searchTerm={searchTerm} setSearchTerm={setSearchTerm}
-                selectedPeriodo={selectedPeriodo} setSelectedPeriodo={setSelectedPeriodo}
-                selectedSemana={selectedSemana} setSelectedSemana={setSelectedSemana}
-                semanasOptions={semanasOptions}
-                selectedRuta={selectedRuta} setSelectedRuta={setSelectedRuta}
-                periodos={periodos} rutas={rutas}
-                limpiarFiltros={limpiarFiltros}
-            />
+            <MovimientosToolbar filtros={filtros} cambiar={cambiar} limpiar={limpiar} hayFiltros={hayFiltros} periodos={periodos} terceros={TERCEROS} />
 
-            {/* TABLA */}
-            <MovimientosTable 
-                movimientos={movimientos}
-                loading={loading}
-                page={page} setPage={setPage} totalPages={totalPages}
-                onEdit={handleEditar}
-                onDelete={esAdmin ? handleEliminar : undefined}
-                getProdName={getProdName}
-                getPeriodoName={getPeriodoName}
-            />
+            <Panel consulta={consulta} vacio={movimientos.length === 0}
+                titulo={hayFiltros ? 'Ningún movimiento coincide' : 'Todavía no hay movimientos'}
+                detalle={hayFiltros ? 'Prueba con otros filtros.' : 'Registra la primera entrada o salida.'}
+                accion={hayFiltros && <button type="button" onClick={limpiar} className="btn btn-claro">Quitar filtros</button>}
+                pie={<Paginacion page={pagina} totalPages={consulta.data?.total_pages ?? 0} setPage={irAPagina} loading={consulta.isFetching} />}>
+                <MovimientosTable movimientos={movimientos} onEdit={setEnEdicion} onDelete={esAdmin ? eliminar : undefined}
+                    getProdName={nombreProducto} getPeriodoName={nombrePeriodo} />
+            </Panel>
 
-            {/* MODAL (Reutilizamos el componente que ya tenías) */}
-            {showModal && (
-                <MovimientoForm 
-                    initialData={movimientoAEditar} 
-                    onClose={() => setShowModal(false)}
-                    onSuccess={handleSuccessForm}
-                />
-            )}
+            {enEdicion && <MovimientoForm initialData={enEdicion.id ? enEdicion : null} onClose={() => setEnEdicion(null)} />}
         </div>
     );
 }
