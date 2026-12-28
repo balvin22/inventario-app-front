@@ -1,5 +1,6 @@
 import { ArrowDownLeft, ArrowUpRight, Truck, User } from 'lucide-react';
 import { formatearFecha, formatearHora, formatearNumero } from '../../lib/formato';
+import { contar, redondear } from '../../lib/unidades';
 import Acciones from '../ui/Acciones';
 
 function Tipo({ tipo }) {
@@ -8,6 +9,16 @@ function Tipo({ tipo }) {
     return (
         <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium ${entrada ? 'bg-emerald-100 text-emerald-800' : 'bg-orange-100 text-orange-800'}`}>
             <Icono size={14} aria-hidden="true" /> {entrada ? 'Entrada' : 'Salida'}
+        </span>
+    );
+}
+
+function ComoSeConto({ m }) {
+    if (!m.empaque_nombre) return null;
+    const sueltas = redondear(m.cantidad - m.empaque_cantidad * m.empaque_unidades);
+    return (
+        <span className="block text-xs font-normal text-stone-600 whitespace-nowrap">
+            {contar(m.empaque_cantidad, m.empaque_nombre)} × {formatearNumero(m.empaque_unidades)}{sueltas > 0 && ` + ${formatearNumero(sueltas)}`}
         </span>
     );
 }
@@ -44,7 +55,7 @@ export default function MovimientosTable({ movimientos, onEdit, onDelete, getPro
                             </td>
                             <th scope="row" className="col-start-1 row-start-1 text-left font-medium text-base md:text-sm">{producto}</th>
                             <td className="col-start-1 row-start-2"><Tipo tipo={m.tipo} /></td>
-                            <td className="col-start-2 row-start-1 text-right text-lg md:text-base font-bold">{formatearNumero(m.cantidad)}</td>
+                            <td className="col-start-2 row-start-1 text-right text-lg md:text-base font-bold">{formatearNumero(m.cantidad)}<ComoSeConto m={m} /></td>
                             <td className="col-start-1 row-start-4">
                                 <Destino m={m} />
                                 {m.usuario_nombre && <span className="block mt-0.5 text-xs text-stone-500">Registró: {m.usuario_nombre}</span>}

@@ -4,6 +4,8 @@ import api from '../api/axios';
 import { useAccion, useDatos, usePeriodoReciente, usePeriodos, useProductosTodos, useSemanas } from '../api/consultas';
 import { CATEGORIAS } from '../lib/categorias';
 import { aFechaLocalInput, formatearNumero } from '../lib/formato';
+import { claveEmpaque, contar, redondear } from '../lib/unidades';
+import CampoCantidad from './movimientos/CampoCantidad';
 import CamposDestino from './movimientos/CamposDestino';
 import Campo from './ui/Campo';
 import Modal from './ui/Modal';
@@ -21,7 +23,10 @@ export default function MovimientoForm({ onClose, initialData }) {
         fecha: aFechaLocalInput(initialData?.fecha ?? new Date()),
         producto_id: initialData?.producto_id ?? '',
         tipo: initialData?.tipo ?? 'entrada',
-        cantidad: initialData?.cantidad ?? '',
+        // Si se contó por empaques, se edita igual: 10 cajas de 24 y 5 sueltas
+        cantidad: initialData?.empaque_cantidad ?? initialData?.cantidad ?? '',
+        empaque: initialData?.empaque_nombre ? claveEmpaque({ nombre: initialData.empaque_nombre, unidades: initialData.empaque_unidades }) : '',
+        sueltas: (initialData?.empaque_nombre && redondear(initialData.cantidad - initialData.empaque_cantidad * initialData.empaque_unidades)) || '',
         periodo_id: initialData?.periodo_id ?? null, // null: todavía no se ha elegido
         semana_id: initialData?.semana_id ?? '',
         destino_tipo: initialData?.destino_tipo ?? 'ruta',
@@ -38,17 +43,27 @@ export default function MovimientoForm({ onClose, initialData }) {
     const periodoId = datos.periodo_id ?? periodoReciente;
 
     // Galería y aseo se controlan por semana. En aseo solo es obligatoria si el periodo tiene semanas creadas
-    const categoria = productos.find((p) => p.id === Number(datos.producto_id))?.categoria;
+    const producto = productos.find((p) => p.id === Number(datos.producto_id));
+    const categoria = producto?.categoria;
     const usaSemana = categoria === 'galeria' || categoria === 'aseo';
     const { data: semanas = [], isPending: cargandoSemanas } = useSemanas(periodoId);
     const semanaObligatoria = !esSalida && (categoria === 'galeria' || semanas.length > 0);
     const semanaVacia = periodoId && !cargandoSemanas && semanas.length === 0 ? 'Sin semanas creadas' : 'Seleccionar…';
 
+    // El empaque con que se registró puede haberse quitado después del producto
+    const empaques = [...(producto?.empaques ?? [])];
+    if (initialData?.empaque_nombre && Number(datos.producto_id) === initialData.producto_id) {
+        const usado = { nombre: initialData.empaque_nombre, unidades: initialData.empaque_unidades };
+        if (!empaques.some((e) => claveEmpaque(e) === claveEmpaque(usado))) empaques.push(usado);
+    }
+    const empaque = empaques.find((e) => claveEmpaque(e) === datos.empaque);
+    const total = empaque ? redondear(Number(datos.cantidad) * empaque.unidades + Number(datos.sueltas)) : Number(datos.cantidad);
+
     // Solo advierte en las salidas; no bloquea el registro
     const { data: stock } = useDatos(`/productos/${datos.producto_id}/stock`, { excluir_movimiento_id: initialData?.id },
         { enabled: esSalida && Boolean(datos.producto_id), staleTime: 0 });
     const disponible = esSalida && datos.producto_id ? stock?.stock_actual : undefined;
-    const superaStock = disponible !== undefined && Number(datos.cantidad) > disponible;
+    const superaStock = disponible !== undefined && total > disponible;
 
     const guardado = useAccion(
         ({ cuerpo }) => (initialData ? api.patch(`/movimientos/${initialData.id}`, cuerpo) : api.post('/movimientos/', cuerpo)),
@@ -58,7 +73,7 @@ export default function MovimientoForm({ onClose, initialData }) {
             alTerminar: ({ otro }) => {
                 if (!otro) return onClose();
                 // Se conservan fecha, tipo, periodo y destino para registrar varios seguidos
-                cambiar({ producto_id: '', cantidad: '', periodo_id: periodoId });
+                cambiar({ producto_id: '', cantidad: '', empaque: '', sueltas: '', periodo_id: periodoId });
                 selectorProducto.current?.focus();
             },
         }
@@ -74,7 +89,10 @@ export default function MovimientoForm({ onClose, initialData }) {
                 fecha: initialData && datos.fecha === aFechaLocalInput(initialData.fecha) ? initialData.fecha : new Date(datos.fecha).toISOString(),
                 producto_id: Number(datos.producto_id),
                 tipo: datos.tipo,
-                cantidad: Number(datos.cantidad),
+                cantidad: total,
+                empaque_nombre: empaque?.nombre ?? null,
+                empaque_unidades: empaque?.unidades ?? null,
+                empaque_cantidad: empaque ? Number(datos.cantidad) : null,
                 periodo_id: Number(periodoId),
                 semana_id: usaSemana && datos.semana_id ? Number(datos.semana_id) : null,
                 destino_tipo: esSalida ? datos.destino_tipo : null,
@@ -89,9 +107,9 @@ export default function MovimientoForm({ onClose, initialData }) {
             <form onSubmit={enviar} className="space-y-5">
                 <Segmentos etiqueta="Tipo" nombre="tipo" valor={datos.tipo} onChange={(tipo) => cambiar({ tipo })} opciones={TIPOS} />
 
-                <div className="grid sm:grid-cols-[1fr_9rem] gap-4">
+                <div className={empaques.length ? 'space-y-4' : 'grid sm:grid-cols-[1fr_9rem] gap-4'}>
                     <Campo etiqueta="Producto">
-                        <select ref={selectorProducto} name="producto_id" required value={datos.producto_id} onChange={alCambiar} className="campo" data-inicial>
+                        <select ref={selectorProducto} name="producto_id" required value={datos.producto_id} onChange={(e) => cambiar({ producto_id: e.target.value, empaque: '', sueltas: '' })} className="campo" data-inicial>
                             <option value="">{cargandoProductos ? 'Cargando…' : 'Seleccionar…'}</option>
                             {Object.entries(CATEGORIAS).map(([id, c]) => (
                                 <optgroup key={id} label={c.nombre}>
@@ -100,12 +118,10 @@ export default function MovimientoForm({ onClose, initialData }) {
                             ))}
                         </select>
                     </Campo>
-                    <Campo etiqueta="Cantidad">
-                        <input type="number" name="cantidad" inputMode="decimal" step="0.01" min="0.01" required value={datos.cantidad} onChange={alCambiar} onWheel={(e) => e.currentTarget.blur()} className="campo" />
-                    </Campo>
+                    <CampoCantidad producto={producto} empaques={empaques} datos={datos} total={total} cambiar={cambiar} />
                 </div>
 
-                {disponible !== undefined && !superaStock && <p className="-mt-2 text-sm text-stone-600">Stock disponible: {formatearNumero(disponible)}</p>}
+                {disponible !== undefined && !superaStock && <p className="-mt-2 text-sm text-stone-600">Stock disponible: {producto?.unidad ? contar(disponible, producto.unidad) : formatearNumero(disponible)}</p>}
                 {superaStock && (
                     <p role="status" className="flex items-start gap-2 -mt-2 px-3 py-2.5 rounded-lg bg-amber-100 text-sm text-amber-900">
                         <AlertTriangle size={18} className="shrink-0" aria-hidden="true" />

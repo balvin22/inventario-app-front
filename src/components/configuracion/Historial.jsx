@@ -1,5 +1,6 @@
 import { usePagina, usePeriodos, useProductosTodos } from '../../api/consultas';
 import { formatearFecha, formatearHora, formatearNumero } from '../../lib/formato';
+import { textoEmpaque } from '../../lib/unidades';
 import { useFiltros } from '../../lib/useFiltros';
 import Paginacion from '../ui/Paginacion';
 import Panel from '../ui/Panel';
@@ -7,10 +8,10 @@ import Seccion from '../ui/Seccion';
 
 const CAMPOS = {
     movimiento: {
-        tipo: 'Tipo', cantidad: 'Cantidad', producto_id: 'Producto', fecha: 'Fecha', periodo_id: 'Periodo', semana_id: 'Semana',
+        tipo: 'Tipo', cantidad: 'Cantidad', empaque_nombre: 'Empaque', empaque_unidades: 'Unidades por empaque', empaque_cantidad: 'Empaques', producto_id: 'Producto', fecha: 'Fecha', periodo_id: 'Periodo', semana_id: 'Semana',
         destino_tipo: 'Destino', ruta_nombre: 'Ruta', nota_terceros: 'Tercero',
     },
-    producto: { nombre: 'Nombre', categoria: 'Categoría', descripcion: 'Descripción', unidad: 'Unidad', stock_minimo: 'Stock mínimo' },
+    producto: { nombre: 'Nombre', categoria: 'Categoría', descripcion: 'Descripción', unidad: 'Unidad', contenido: 'Contenido', contenido_medida: 'Medida', empaques: 'Empaques', stock_minimo: 'Stock mínimo' },
     periodo: { nombre: 'Nombre', fecha_inicio: 'Primer día', fecha_fin: 'Último día', activo: 'Activo' },
     semana: { numero: 'Número', fecha_inicio: 'Primer día', fecha_fin: 'Último día' },
     ruta: { nombre: 'Nombre', descripcion: 'Descripción', activa: 'Activa' },
@@ -26,6 +27,7 @@ function Detalle({ cambio, nombres }) {
     const { antes, despues } = cambio;
     const texto = (campo, valor) => {
         if (valor === null || valor === undefined || valor === '') return 'vacío';
+        if (Array.isArray(valor)) return valor.map(textoEmpaque).join(', ');
         if (typeof valor === 'boolean') return valor ? 'sí' : 'no';
         // Las fechas de los movimientos se guardan en UTC; las de los periodos, como se escribieron
         if (campo === 'fecha') return `${formatearFecha(`${valor}Z`)}, ${formatearHora(`${valor}Z`)}`;
@@ -33,7 +35,7 @@ function Detalle({ cambio, nombres }) {
         if (nombres[campo]) return nombres[campo].get(valor) ?? `n.º ${valor}`;
         return typeof valor === 'number' ? formatearNumero(valor) : valor;
     };
-    const campos = Object.entries(CAMPOS[cambio.entidad]).filter(([campo]) => (despues ? campo in despues : antes[campo] !== null && antes[campo] !== ''));
+    const campos = Object.entries(CAMPOS[cambio.entidad]).filter(([campo]) => (despues ? campo in despues : (antes[campo] ?? '') !== ''));
 
     return (
         <dl className="flex flex-wrap gap-x-5 gap-y-1 mt-1.5 text-sm">

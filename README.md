@@ -8,7 +8,8 @@ Interfaz web del sistema de inventario: dashboard de existencias, registro de en
 
 - **Despacho:** salida de varios productos a una misma ruta en una sola pantalla, con el stock a la vista.
 - **Historial:** quién editó o eliminó cada registro y cómo estaba antes (solo administradores).
-- **Aviso de stock mínimo** y unidad de medida opcionales por producto.
+- **Presentación de cada producto:** unidad, contenido (500 g) y empaques (caja × 24, × 12…). Se puede registrar por empaques y la aplicación calcula el total.
+- **Aviso de stock mínimo** opcional por producto.
 - **Inicio de sesión** con roles de administrador y operador: cada uno ve solo las acciones que puede hacer.
 - **Dashboard de inventario global** con búsqueda, filtros por categoría y periodo, y paginación.
 - **Detalle por periodo:** desglose por semanas y resumen de consumo por ruta.

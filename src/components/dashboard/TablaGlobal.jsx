@@ -24,7 +24,7 @@ export default function TablaGlobal({ periodos, filas, conMinimo }) {
                     {filas.map((fila) => (
                         <tr key={fila.producto_id} className="group hover:bg-stone-50">
                             <CeldaProducto fila={fila} />
-                            <CeldaSaldo valores={fila.global} minimo={conMinimo ? fila.stock_minimo : null} />
+                            <CeldaSaldo producto={fila} valores={fila.global} minimo={conMinimo ? fila.stock_minimo : null} />
                             {periodos.map((p) => {
                                 const celda = fila.periodos[p.id];
                                 const hayMovimiento = celda && (celda.entradas > 0 || celda.salidas > 0);

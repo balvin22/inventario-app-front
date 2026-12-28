@@ -7,6 +7,7 @@ import { useAccion, useDatos, usePeriodoReciente, usePeriodos, useProductosTodos
 import { useAuth } from '../context/AuthContext';
 import { CATEGORIAS } from '../lib/categorias';
 import { aFechaLocalInput, formatearNumero, plural } from '../lib/formato';
+import { claveEmpaque, contar, enPlural, redondear, textoEmpaque } from '../lib/unidades';
 import { useBorrador } from '../lib/useBorrador';
 import CamposDestino from '../components/movimientos/CamposDestino';
 import Cabecera from '../components/ui/Cabecera';
@@ -17,12 +18,16 @@ import { useConfirmar } from '../components/ui/ConfirmarContext';
 
 const vacio = () => ({
     fecha: aFechaLocalInput(new Date()), periodo_id: null, semana_id: '',
-    destino_tipo: 'ruta', ruta_nombre: '', nota_terceros: '', cantidades: {},
+    destino_tipo: 'ruta', ruta_nombre: '', nota_terceros: '', cantidades: {}, empaques: {},
 });
 const conCantidades = (datos) => Object.values(datos.cantidades).some((c) => c !== '');
 
-function FilaProducto({ producto, stock, cantidad, onCantidad }) {
-    const queda = stock - (Number(cantidad) || 0);
+// Los borradores anteriores a los empaques no guardaban con cuál se contó
+const empaqueDe = (datos, producto) => producto.empaques?.find((e) => claveEmpaque(e) === datos.empaques?.[producto.id]);
+
+function FilaProducto({ producto, stock, cantidad, empaque, onCantidad, onEmpaque }) {
+    const total = redondear((Number(cantidad) || 0) * (empaque?.unidades ?? 1));
+    const queda = redondear(stock - total);
     const falta = cantidad !== '' && queda < -0.0001;
 
     // Intro pasa al producto siguiente en lugar de enviar el despacho a medias
@@ -34,18 +39,24 @@ function FilaProducto({ producto, stock, cantidad, onCantidad }) {
     };
 
     return (
-        <li className={`flex items-center gap-3 px-4 py-2 ${cantidad !== '' ? 'bg-marca-50' : ''}`}>
+        <li className={`flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 px-4 py-2 ${cantidad !== '' ? 'bg-marca-50' : ''}`}>
             <span className="hidden sm:block"><IconoCategoria id={producto.categoria} /></span>
-            <label htmlFor={`cantidad-${producto.id}`} className="flex-1 min-w-0">
+            <label htmlFor={`cantidad-${producto.id}`} className="flex-1 min-w-40">
                 <span className="block text-sm font-medium wrap-break-word">{producto.nombre}</span>
                 <span className={`text-sm tabular-nums ${falta ? 'font-medium text-amber-800' : 'text-stone-600'}`}>
-                    Stock {formatearNumero(stock)}{producto.unidad && ` ${producto.unidad}`}{cantidad !== '' && ` · quedarán ${formatearNumero(queda)}`}
+                    Stock {producto.unidad ? contar(stock, producto.unidad) : formatearNumero(stock)}{empaque && total > 0 && ` · salen ${formatearNumero(total)}`}{cantidad !== '' && ` · quedarán ${formatearNumero(queda)}`}
                 </span>
             </label>
             {falta && <AlertTriangle size={18} className="shrink-0 text-amber-700" aria-label="Supera el stock" />}
-            <input id={`cantidad-${producto.id}`} data-cantidad type="number" inputMode="decimal" step="0.01" min="0.01" placeholder="0"
+            <input id={`cantidad-${producto.id}`} data-cantidad type="number" inputMode="decimal" step={empaque ? 1 : 0.01} min={empaque ? 1 : 0.01} placeholder="0"
                 value={cantidad} onChange={(e) => onCantidad(e.target.value)} onKeyDown={alPulsar} onWheel={(e) => e.currentTarget.blur()}
                 className="campo w-28 shrink-0 text-right tabular-nums" />
+            {producto.empaques?.length > 0 && (
+                <select aria-label={`${producto.nombre}: contar en`} value={empaque ? claveEmpaque(empaque) : ''} onChange={(e) => onEmpaque(e.target.value)} className="campo flex-1 sm:flex-none sm:w-40 shrink-0">
+                    <option value="">{enPlural(producto.unidad || 'unidad')}</option>
+                    {producto.empaques.map((e) => <option key={claveEmpaque(e)} value={claveEmpaque(e)}>{textoEmpaque(e)}</option>)}
+                </select>
+            )}
         </li>
     );
 }
@@ -68,7 +79,12 @@ export default function Despacho() {
 
     const items = productos
         .filter((p) => (datos.cantidades[p.id] ?? '') !== '')
-        .map((p) => ({ producto_id: p.id, cantidad: Number(datos.cantidades[p.id]) }));
+        .map((p) => {
+            const escrita = Number(datos.cantidades[p.id]);
+            const empaque = empaqueDe(datos, p);
+            if (!empaque) return { producto_id: p.id, cantidad: escrita };
+            return { producto_id: p.id, cantidad: redondear(escrita * empaque.unidades), empaque_nombre: empaque.nombre, empaque_unidades: empaque.unidades, empaque_cantidad: escrita };
+        });
     const sinStock = stock ? items.filter((i) => i.cantidad - (stock[i.producto_id] ?? 0) > 0.0001).length : 0;
     const visibles = productos.filter((p) => p.nombre.toLowerCase().includes(buscar.trim().toLowerCase()));
     const destino = datos.destino_tipo === 'ruta' ? datos.ruta_nombre : datos.nota_terceros;
@@ -158,7 +174,8 @@ export default function Despacho() {
                                     <h2 className="px-4 py-2 bg-stone-50 border-y border-stone-200 text-sm font-semibold text-stone-600">{nombre}</h2>
                                     <ul className="divide-y divide-stone-200">
                                         {grupo.map((p) => (
-                                            <FilaProducto key={p.id} producto={p} stock={stock?.[p.id] ?? 0} cantidad={datos.cantidades[p.id] ?? ''}
+                                            <FilaProducto key={p.id} producto={p} stock={stock?.[p.id] ?? 0} cantidad={datos.cantidades[p.id] ?? ''} empaque={empaqueDe(datos, p)}
+                                                onEmpaque={(clave) => cambiar({ empaques: { ...datos.empaques, [p.id]: clave } })}
                                                 onCantidad={(c) => cambiar({ cantidades: { ...datos.cantidades, [p.id]: c } })} />
                                         ))}
                                     </ul>
