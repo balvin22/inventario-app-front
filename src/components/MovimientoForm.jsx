@@ -111,9 +111,10 @@ export default function MovimientoForm({ onClose, onSuccess, initialData }) {
         }
     };
 
-    const isGaleria = () => {
+    // Galería y aseo se controlan por semana
+    const usaSemana = () => {
         const prod = productos.find(p => p.id === parseInt(formData.producto_id));
-        return prod?.categoria === 'galeria';
+        return ['galeria', 'aseo'].includes(prod?.categoria);
     };
 
     const handleSubmit = async (e) => {
@@ -131,7 +132,7 @@ export default function MovimientoForm({ onClose, onSuccess, initialData }) {
                 semana_id: formData.semana_id ? parseInt(formData.semana_id) : null
             };
             
-            if (!isGaleria()) payload.semana_id = null;
+            if (!usaSemana()) payload.semana_id = null;
             
             if (payload.tipo === 'entrada') {
                 payload.destino_tipo = null;
@@ -264,7 +265,7 @@ export default function MovimientoForm({ onClose, onSuccess, initialData }) {
                             </select>
                         </div>
 
-                        {isGaleria() && (
+                        {usaSemana() && (
                             <div>
                                 <label className="block text-sm font-medium text-slate-600 mb-1">Semana</label>
                                 <select 

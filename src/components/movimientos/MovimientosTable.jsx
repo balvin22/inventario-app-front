@@ -121,7 +121,7 @@ export default function MovimientosTable({
             {/* PAGINACIÓN */}
             <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500">
                 <div>
-                    Página <span className="font-bold text-slate-700">{page}</span> de <span className="font-bold text-slate-700">{totalPages}</span>
+                    Página <span className="font-bold text-slate-700">{page}</span> de <span className="font-bold text-slate-700">{Math.max(1, totalPages)}</span>
                 </div>
                 
                 <div className="flex items-center gap-2">
@@ -134,7 +134,7 @@ export default function MovimientosTable({
                     </button>
                     <button 
                         onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                        disabled={page === totalPages || loading}
+                        disabled={page >= totalPages || loading}
                         className="flex items-center gap-1 px-4 py-2 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium shadow-sm"
                     >
                         Siguiente <ChevronRight size={16} />

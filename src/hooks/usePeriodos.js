@@ -11,12 +11,9 @@ export function usePeriodos() {
     const [modalPeriodo, setModalPeriodo] = useState({ show: false, editId: null, data: { nombre: '', fecha_inicio: '', fecha_fin: '' } });
     const [modalSemana, setModalSemana] = useState({ show: false, periodoId: null, editId: null, data: { numero: '', fecha_inicio: '', fecha_fin: '' } });
 
-    const cargarPeriodos = async () => { 
-        try {
-            const res = await api.get('/periodos/'); 
-            setPeriodos(res.data); 
-        } catch (error) { console.error(error); }
-    };
+    const cargarPeriodos = () => api.get('/periodos/')
+        .then((res) => setPeriodos(res.data))
+        .catch((error) => console.error(error));
     
     useEffect(() => { cargarPeriodos(); }, []);
 

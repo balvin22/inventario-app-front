@@ -29,7 +29,7 @@ export function useInventarioGlobal() {
             try {
                 const res = await api.get('/periodos/');
                 setPeriodosOptions(res.data);
-            } catch (e) { console.error("Error cargando periodos"); }
+            } catch (e) { console.error("Error cargando periodos", e); }
         };
         cargarPeriodosList();
     }, []);

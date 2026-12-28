@@ -103,7 +103,7 @@ export function useMovimientos() {
             try {
                 const res = await api.get(`/periodos/${selectedPeriodo}/semanas`);
                 setSemanasOptions(res.data);
-            } catch (err) {
+            } catch {
                 setSemanasOptions([]);
             }
         };
@@ -127,7 +127,7 @@ export function useMovimientos() {
             await api.delete(`/movimientos/${id}`);
             toast.success("Eliminado");
             fetchMovimientos();
-        } catch (error) {
+        } catch {
             toast.error("Error al eliminar");
         }
     };
