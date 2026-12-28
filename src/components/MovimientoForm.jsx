@@ -112,10 +112,10 @@ export default function MovimientoForm({ onClose, onSuccess, initialData }) {
     };
 
     // Galería y aseo se controlan por semana
-    const usaSemana = () => {
-        const prod = productos.find(p => p.id === parseInt(formData.producto_id));
-        return ['galeria', 'aseo'].includes(prod?.categoria);
-    };
+    const categoria = productos.find(p => p.id === parseInt(formData.producto_id))?.categoria;
+    const usaSemana = () => ['galeria', 'aseo'].includes(categoria);
+    // En aseo solo es obligatoria si el periodo tiene semanas creadas
+    const semanaObligatoria = formData.tipo === 'entrada' && (categoria === 'galeria' || semanas.length > 0);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -272,9 +272,9 @@ export default function MovimientoForm({ onClose, onSuccess, initialData }) {
                                     className="w-full p-2 border rounded-lg bg-white outline-none"
                                     value={formData.semana_id}
                                     onChange={e => setFormData({...formData, semana_id: e.target.value})}
-                                    required={formData.tipo === 'entrada'}
+                                    required={semanaObligatoria}
                                 >
-                                    <option value="">Seleccionar...</option>
+                                    <option value="">{formData.periodo_id && semanas.length === 0 ? 'Sin semanas creadas' : 'Seleccionar...'}</option>
                                     {semanas.map(s => (
                                         <option key={s.id} value={s.id}>Semana {s.numero}</option>
                                     ))}
