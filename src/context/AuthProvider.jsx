@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import api, { obtenerToken, guardarToken, borrarToken, EVENTO_SESION_EXPIRADA } from '../api/axios';
 import { AuthContext } from './AuthContext';
 
 export default function AuthProvider({ children }) {
+    const cliente = useQueryClient();
     const [usuario, setUsuario] = useState(null);
     // 'cargando' | 'listo' | 'sin_conexion'
     const [estado, setEstado] = useState(() => (obtenerToken() ? 'cargando' : 'listo'));
@@ -22,10 +24,13 @@ export default function AuthProvider({ children }) {
     }, [recuperarSesion]);
 
     useEffect(() => {
-        const alExpirar = () => setUsuario(null);
+        const alExpirar = () => {
+            cliente.clear();
+            setUsuario(null);
+        };
         window.addEventListener(EVENTO_SESION_EXPIRADA, alExpirar);
         return () => window.removeEventListener(EVENTO_SESION_EXPIRADA, alExpirar);
-    }, []);
+    }, [cliente]);
 
     const reintentar = () => {
         setEstado('cargando');
@@ -38,13 +43,12 @@ export default function AuthProvider({ children }) {
         setUsuario(res.data.usuario);
     };
 
-    const cerrarSesion = async () => {
-        try {
-            await api.post('/auth/logout');
-        } catch (error) {
-            console.error('No se pudo cerrar la sesión en el servidor', error);
-        }
+    const cerrarSesion = () => {
+        // Se sale al momento, aunque el servidor tarde en responder. Lo consultado no queda en memoria.
+        api.post('/auth/logout', null, { headers: { Authorization: `Bearer ${obtenerToken()}` } })
+            .catch((error) => console.error('No se pudo cerrar la sesión en el servidor', error));
         borrarToken();
+        cliente.clear();
         setUsuario(null);
     };
 

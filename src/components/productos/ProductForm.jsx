@@ -1,53 +1,36 @@
-import { Wheat, Image as ImageIcon, Sparkles, Save } from 'lucide-react';
+import { useState } from 'react';
+import api from '../../api/axios';
+import { useAccion } from '../../api/consultas';
+import { CATEGORIAS } from '../../lib/categorias';
+import BotonGuardar from '../ui/BotonGuardar';
+import Campo from '../ui/Campo';
 
-export default function ProductForm({ formData, setFormData, onSave, isEditing }) {
-    
-    // Helper para las categorías del formulario
-    const categories = [
-        { id: 'grano', label: 'GRANO', icon: Wheat, style: 'bg-amber-50 border-amber-500 text-amber-700 ring-1 ring-amber-500' },
-        { id: 'galeria', label: 'GALERÍA', icon: ImageIcon, style: 'bg-purple-50 border-purple-500 text-purple-700 ring-1 ring-purple-500' },
-        { id: 'aseo', label: 'ASEO', icon: Sparkles, style: 'bg-cyan-50 border-cyan-500 text-cyan-700 ring-1 ring-cyan-500' },
-    ];
+export default function ProductForm({ producto, onClose }) {
+    const [datos, setDatos] = useState({
+        nombre: producto.nombre ?? '', categoria: producto.categoria ?? 'grano', descripcion: producto.descripcion ?? '',
+    });
+    const cambiar = (e) => setDatos({ ...datos, [e.target.name]: e.target.value });
+    const guardado = useAccion(
+        () => (producto.id ? api.put(`/productos/${producto.id}`, datos) : api.post('/productos/', datos)),
+        { exito: producto.id ? 'Producto actualizado' : 'Producto creado', error: 'No se pudo guardar el producto', alTerminar: onClose }
+    );
 
     return (
-        <form onSubmit={onSave} className="space-y-5">
-             <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">Nombre</label>
-                <input required className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-blue-100 outline-none" 
-                    placeholder="Ej: Jabón Líquido"
-                    value={formData.nombre} onChange={e => setFormData({...formData, nombre: e.target.value})} 
-                />
-            </div>
-            <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">Categoría</label>
+        <form onSubmit={(e) => { e.preventDefault(); guardado.mutate(); }} className="space-y-5">
+            <Campo etiqueta="Nombre"><input required name="nombre" value={datos.nombre} onChange={cambiar} placeholder="Ej.: Jabón líquido" className="campo" data-inicial /></Campo>
+            <fieldset>
+                <legend className="mb-1.5 text-sm font-medium text-stone-700">Categoría</legend>
                 <div className="grid grid-cols-3 gap-2">
-                    {categories.map(cat => (
-                        <button 
-                            key={cat.id}
-                            type="button" 
-                            onClick={() => setFormData({...formData, categoria: cat.id})}
-                            className={`p-3 rounded-xl border flex flex-col items-center gap-2 transition-all ${
-                                formData.categoria === cat.id 
-                                ? cat.style 
-                                : 'bg-white text-slate-500 hover:bg-slate-50'
-                            }`}
-                        >
-                            <cat.icon size={24} />
-                            <span className="text-xs font-bold">{cat.label}</span>
-                        </button>
+                    {Object.entries(CATEGORIAS).map(([id, { nombre, icono: Icono }]) => (
+                        <label key={id} className="flex flex-col items-center gap-2 py-3 rounded-lg border border-stone-300 text-sm font-medium text-stone-600 cursor-pointer transition-colors hover:bg-stone-50 has-checked:border-marca-600 has-checked:bg-marca-50 has-checked:text-marca-800 has-checked:ring-1 has-checked:ring-marca-600 has-focus-visible:outline-2 has-focus-visible:outline-marca-500">
+                            <input type="radio" name="categoria" value={id} checked={datos.categoria === id} onChange={cambiar} className="sr-only" />
+                            <Icono size={22} aria-hidden="true" /> {nombre}
+                        </label>
                     ))}
                 </div>
-            </div>
-            <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">Descripción</label>
-                <textarea className="w-full px-4 py-3 border rounded-xl h-24 resize-none focus:ring-2 focus:ring-blue-100 outline-none" 
-                    placeholder="Opcional..."
-                    value={formData.descripcion} onChange={e => setFormData({...formData, descripcion: e.target.value})} 
-                />
-            </div>
-            <button className="w-full bg-blue-600 text-white py-3.5 rounded-xl font-bold hover:bg-blue-700 active:scale-95 transition-transform flex justify-center gap-2">
-                <Save size={20} /> {isEditing ? "Guardar Cambios" : "Crear Producto"}
-            </button>
+            </fieldset>
+            <Campo etiqueta="Descripción" opcional><textarea name="descripcion" rows={3} value={datos.descripcion} onChange={cambiar} className="campo resize-none" /></Campo>
+            <BotonGuardar guardando={guardado.isPending}>{producto.id ? 'Guardar cambios' : 'Crear producto'}</BotonGuardar>
         </form>
     );
 }

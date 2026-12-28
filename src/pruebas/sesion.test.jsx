@@ -14,6 +14,7 @@ const MOVIMIENTO = {
 };
 
 const rutasBase = (usuario) => ({
+    'GET /': {},
     'GET /auth/me': usuario,
     'POST /auth/logout': {},
     'GET /periodos/': [{ id: 1, nombre: 'Enero', fecha_inicio: '2026-01-01T00:00:00', fecha_fin: '2026-01-31T00:00:00' }],
@@ -21,7 +22,7 @@ const rutasBase = (usuario) => ({
     'GET /productos/': { data: [PRODUCTO], total: 1, total_pages: 1 },
     'GET /productos/stats': { all: 1, grano: 1, galeria: 0, aseo: 0 },
     'GET /movimientos/': { data: [MOVIMIENTO], total: 1, total_pages: 1 },
-    'GET /reportes/dashboard/matrix/global': { headers: [], data: [], pagination: { total: 0, total_pages: 0 } },
+    'GET /reportes/dashboard/matrix/global': { resumen: { total: 0, disponible: 0, agotado: 0, negativo: 0 }, headers: [], data: [], pagination: { total: 0, total_pages: 0 } },
 });
 
 const abrir = (ruta) => {
@@ -32,11 +33,11 @@ const abrir = (ruta) => {
 describe('inicio de sesión', () => {
     beforeEach(() => window.history.pushState({}, '', '/'));
 
-    it('sin sesión muestra el formulario y no pide datos', async () => {
-        const peticiones = simularServidor({});
+    it('sin sesión muestra el formulario y solo despierta al servidor', async () => {
+        const peticiones = simularServidor({ 'GET /': {} });
         abrir('/movimientos');
         expect(await screen.findByLabelText('Contraseña')).toBeInTheDocument();
-        expect(peticiones).toEqual([]);
+        expect(peticiones.map((p) => p.clave)).toEqual(['GET /']);
     });
 
     it('muestra el error del servidor y permite reintentar', async () => {
@@ -56,13 +57,13 @@ describe('inicio de sesión', () => {
         await userEvent.clear(screen.getByLabelText('Contraseña'));
         await userEvent.type(screen.getByLabelText('Contraseña'), 'correcta');
         await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
-        expect(await screen.findByText('Bitácora')).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { name: 'Movimientos' })).toBeInTheDocument();
         expect(obtenerToken()).toBe('abc');
     });
 
     it('envía el token y vuelve al formulario si el servidor lo rechaza', async () => {
         guardarToken('caducado');
-        const peticiones = simularServidor({ 'GET /auth/me': () => { throw fallo(401, 'Sesión no válida'); } });
+        const peticiones = simularServidor({ 'GET /': {}, 'GET /auth/me': () => { throw fallo(401, 'Sesión no válida'); } });
         abrir('/');
         expect(await screen.findByLabelText('Contraseña')).toBeInTheDocument();
         expect(peticiones[0].autorizacion).toBe('Bearer caducado');
@@ -81,16 +82,46 @@ describe('inicio de sesión', () => {
         expect(obtenerToken()).toBe('abc');
         caido = false;
         await userEvent.click(reintentar);
-        expect(await screen.findByText('Bitácora')).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { name: 'Movimientos' })).toBeInTheDocument();
     });
 
     it('cerrar sesión borra el token', async () => {
         guardarToken('abc');
         simularServidor(rutasBase(ADMIN));
         abrir('/movimientos');
-        await userEvent.click(await screen.findByTitle('Cerrar sesión'));
+        await userEvent.click((await screen.findAllByTitle('Cerrar sesión'))[0]);
         expect(await screen.findByLabelText('Contraseña')).toBeInTheDocument();
         expect(obtenerToken()).toBeNull();
+    });
+
+    it('se puede salir aunque el servidor no responda', async () => {
+        guardarToken('abc');
+        const peticiones = simularServidor({ ...rutasBase(ADMIN), 'POST /auth/logout': () => new Promise(() => {}) });
+        abrir('/movimientos');
+        await userEvent.click((await screen.findAllByTitle('Cerrar sesión'))[0]);
+        expect(await screen.findByLabelText('Contraseña')).toBeInTheDocument();
+        expect(peticiones.find((p) => p.clave === 'POST /auth/logout').autorizacion).toBe('Bearer abc');
+    });
+
+    it('al cambiar de persona no quedan datos de la anterior', async () => {
+        guardarToken('abc');
+        const peticiones = simularServidor({ ...rutasBase(ADMIN), 'POST /auth/login': { token: 'xyz', usuario: OPERADOR } });
+        abrir('/movimientos');
+        await screen.findByTitle('Editar');
+        await userEvent.click(screen.getAllByTitle('Cerrar sesión')[0]);
+        await userEvent.type(await screen.findByLabelText('Usuario'), 'ana');
+        await userEvent.type(screen.getByLabelText('Contraseña'), 'clave');
+        await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+        await screen.findByTitle('Editar');
+        const listados = peticiones.filter((p) => p.clave === 'GET /movimientos/').map((p) => p.autorizacion);
+        expect(listados).toEqual(['Bearer abc', 'Bearer xyz']);
+    });
+
+    it('puede mostrar la contraseña escrita', async () => {
+        simularServidor({ 'GET /': {} });
+        abrir('/');
+        await userEvent.click(screen.getByRole('button', { name: 'Mostrar clave' }));
+        expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'text');
     });
 });
 
@@ -101,23 +132,23 @@ describe('acciones según el rol', () => {
         simularServidor(rutasBase(ADMIN));
         abrir('/movimientos');
         expect(await screen.findByTitle('Eliminar')).toBeInTheDocument();
-        await userEvent.click(screen.getByText('Productos'));
-        expect(await screen.findByText('Nuevo Producto')).toBeInTheDocument();
-        await userEvent.click(screen.getByText('Configuración'));
-        expect(await screen.findByText('Ciclos de Tiempo')).toBeInTheDocument();
+        await userEvent.click(screen.getAllByText('Productos')[0]);
+        expect(await screen.findByRole('button', { name: 'Nuevo producto' })).toBeInTheDocument();
+        await userEvent.click(screen.getAllByText('Configuración')[0]);
+        expect(await screen.findByRole('button', { name: 'Nuevo periodo' })).toBeInTheDocument();
     });
 
     it('el operador registra y edita, pero no borra ni configura', async () => {
         simularServidor(rutasBase(OPERADOR));
         abrir('/movimientos');
         expect(await screen.findByTitle('Editar')).toBeInTheDocument();
-        expect(screen.getByText('Registrar Movimiento')).toBeInTheDocument();
+        expect(screen.getByText('Registrar movimiento')).toBeInTheDocument();
         expect(screen.queryByTitle('Eliminar')).not.toBeInTheDocument();
         expect(screen.queryByText('Configuración')).not.toBeInTheDocument();
 
-        await userEvent.click(screen.getByText('Productos'));
+        await userEvent.click(screen.getAllByText('Productos')[0]);
         expect(await screen.findByText('Arroz')).toBeInTheDocument();
-        expect(screen.queryByText('Nuevo Producto')).not.toBeInTheDocument();
+        expect(screen.queryByText('Nuevo producto')).not.toBeInTheDocument();
         expect(screen.queryByTitle('Editar')).not.toBeInTheDocument();
     });
 
@@ -125,7 +156,7 @@ describe('acciones según el rol', () => {
         simularServidor(rutasBase(OPERADOR));
         abrir('/configuracion');
         await waitFor(() => expect(window.location.pathname).toBe('/'));
-        expect(await screen.findByText('Inventario Global')).toBeInTheDocument();
+        expect(await screen.findByText('Inventario global')).toBeInTheDocument();
     });
 
     it('la bitácora muestra la hora local y quién registró', async () => {

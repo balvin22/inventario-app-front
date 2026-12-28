@@ -1,83 +1,86 @@
-import { useState } from 'react';
-import { Outlet, Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, ArrowLeftRight, Settings, Menu, X, LogOut } from 'lucide-react';
+import { Suspense, useEffect } from 'react';
+import { Outlet, NavLink, useLocation } from 'react-router-dom';
+import { LayoutDashboard, Package, ArrowLeftRight, Settings, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import Logo from '../components/ui/Logo';
+import LimiteError from '../components/ui/LimiteError';
 
-const SidebarItem = ({ to, icon: Icon, label, onClick }) => {
-    const location = useLocation();
-    const isActive = location.pathname === to;
-    
+const SECCIONES = [
+    { to: '/', icono: LayoutDashboard, texto: 'Stock' },
+    { to: '/productos', icono: Package, texto: 'Productos' },
+    { to: '/movimientos', icono: ArrowLeftRight, texto: 'Movimientos' },
+    { to: '/configuracion', icono: Settings, texto: 'Configuración', soloAdmin: true },
+];
+
+function Usuario({ compacto }) {
+    const { usuario, esAdmin, cerrarSesion } = useAuth();
     return (
-        <Link 
-            to={to} 
-            onClick={onClick}
-            className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
-                isActive 
-                ? 'bg-blue-600 text-white shadow-lg shadow-blue-200' 
-                : 'text-slate-500 hover:bg-white hover:text-blue-600'
-            }`}
-        >
-            <Icon size={20} />
-            <span className="font-medium">{label}</span>
-        </Link>
+        <div className="flex items-center gap-3 min-w-0">
+            {!compacto && (
+                <>
+                    <span aria-hidden="true" className="flex items-center justify-center size-9 shrink-0 rounded-full bg-marca-700 text-sm font-semibold">
+                        {usuario.nombre.charAt(0).toUpperCase()}
+                    </span>
+                    <span className="flex-1 min-w-0">
+                        <span className="block text-sm font-medium truncate">{usuario.nombre}</span>
+                        <span className="block text-xs text-marca-200">{esAdmin ? 'Administrador' : 'Operador'}</span>
+                    </span>
+                </>
+            )}
+            <button type="button" onClick={cerrarSesion} title="Cerrar sesión" aria-label="Cerrar sesión" className="flex items-center justify-center size-10 shrink-0 rounded-lg text-marca-200 transition-colors hover:bg-marca-800 hover:text-white">
+                <LogOut size={18} />
+            </button>
+        </div>
     );
-};
+}
 
 export default function Layout() {
-    const { usuario, esAdmin, cerrarSesion } = useAuth();
-    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const { esAdmin } = useAuth();
+    const { pathname } = useLocation();
+    const secciones = SECCIONES.filter((s) => esAdmin || !s.soloAdmin);
+
+    useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 
     return (
-        <div className="flex h-screen w-full bg-slate-50 overflow-hidden relative">
-            
-            {/* BOTÓN HAMBURGUESA (SOLO MÓVIL) */}
-            <button 
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="md:hidden absolute top-4 left-4 z-50 p-2 bg-white rounded-lg shadow-sm border border-slate-200 text-slate-600"
-            >
-                {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-            </button>
+        <div className="min-h-dvh lg:pl-60">
+            <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:top-2 focus:left-2 btn btn-primario">Ir al contenido</a>
 
-            {/* OVERLAY OSCURO (SOLO MÓVIL CUANDO ESTÁ ABIERTO) */}
-            {isMobileMenuOpen && (
-                <div 
-                    className="fixed inset-0 bg-black/50 z-30 md:hidden backdrop-blur-sm"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                />
-            )}
-
-            {/* SIDEBAR (ADAPTABLE) */}
-            <aside className={`
-                fixed md:static inset-y-0 left-0 z-40 w-64 bg-slate-100 border-r border-slate-200 flex flex-col p-4 transition-transform duration-300 ease-in-out
-                ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
-            `}>
-                <div className="mb-8 px-4 mt-2 md:mt-0 flex justify-between items-center">
-                    <h1 className="text-2xl font-bold text-slate-800">Inventario<span className="text-blue-600">App</span></h1>
-                </div>
-                
-                <nav className="flex flex-col gap-2 flex-1">
-                    <SidebarItem to="/" icon={LayoutDashboard} label="Stock" onClick={() => setIsMobileMenuOpen(false)} />
-                    <SidebarItem to="/productos" icon={Package} label="Productos" onClick={() => setIsMobileMenuOpen(false)} />
-                    <SidebarItem to="/movimientos" icon={ArrowLeftRight} label="Movimientos" onClick={() => setIsMobileMenuOpen(false)} />
+            {/* Escritorio: menú lateral */}
+            <aside className="hidden lg:flex flex-col fixed inset-y-0 left-0 z-40 w-60 p-4 bg-marca-900 text-white">
+                <Logo className="px-2 py-3" />
+                <nav aria-label="Principal" className="flex flex-col gap-1 mt-6">
+                    {secciones.map(({ to, icono: Icono, texto }) => (
+                        <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex items-center gap-3 min-h-11 px-3 rounded-lg text-sm font-medium transition-colors ${isActive ? 'bg-marca-700 text-white' : 'text-marca-100 hover:bg-marca-800'}`}>
+                            <Icono size={18} aria-hidden="true" /> {texto}
+                        </NavLink>
+                    ))}
                 </nav>
-
-                <div className="mt-auto">
-                    {esAdmin && <SidebarItem to="/configuracion" icon={Settings} label="Configuración" onClick={() => setIsMobileMenuOpen(false)} />}
-                    <div className="flex items-center justify-between gap-2 mt-2 pt-3 px-4 border-t border-slate-200">
-                        <div className="min-w-0">
-                            <p className="text-sm font-semibold text-slate-700 truncate">{usuario.nombre}</p>
-                            <p className="text-xs text-slate-500">{esAdmin ? 'Administrador' : 'Operador'}</p>
-                        </div>
-                        <button onClick={cerrarSesion} title="Cerrar sesión" className="p-2 text-slate-400 hover:text-red-600 hover:bg-white rounded-lg transition-colors">
-                            <LogOut size={18} />
-                        </button>
-                    </div>
-                </div>
+                <div className="mt-auto pt-4 border-t border-marca-700"><Usuario /></div>
             </aside>
 
-            {/* CONTENIDO PRINCIPAL */}
-            <main className="flex-1 overflow-y-auto p-4 md:p-8 pt-16 md:pt-8 w-full">
-                <Outlet />
+            {/* Móvil y tableta: barra superior y menú inferior */}
+            <header className="lg:hidden sticky top-0 z-40 flex items-center justify-between pl-4 pr-2 py-1.5 bg-marca-900 text-white">
+                <Logo /> <Usuario compacto />
+            </header>
+            <nav aria-label="Principal" className="lg:hidden fixed inset-x-0 bottom-0 z-40 flex bg-white border-t border-stone-200 pb-[env(safe-area-inset-bottom)]">
+                {secciones.map(({ to, icono: Icono, texto }) => (
+                    <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex-1 flex flex-col items-center gap-1 py-2 text-xs font-medium ${isActive ? 'text-marca-700' : 'text-stone-500'}`}>
+                        {({ isActive }) => (
+                            <>
+                                <span className={`px-4 py-1 rounded-full ${isActive ? 'bg-marca-100' : ''}`}><Icono size={20} aria-hidden="true" /></span>
+                                {texto}
+                            </>
+                        )}
+                    </NavLink>
+                ))}
+            </nav>
+
+            <main id="contenido" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 lg:pt-8 pb-28 lg:pb-12">
+                <LimiteError key={pathname}>
+                    <Suspense fallback={<div role="status" aria-label="Cargando" className="h-40 rounded-xl bg-stone-200/60 animate-pulse" />}>
+                        <Outlet />
+                    </Suspense>
+                </LimiteError>
             </main>
         </div>
     );

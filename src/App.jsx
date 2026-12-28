@@ -1,30 +1,47 @@
+import { lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { Toaster } from 'react-hot-toast';
+import { CloudOff } from 'lucide-react';
+import { crearCliente } from './api/consultas';
 import AuthProvider from './context/AuthProvider';
 import { useAuth } from './context/AuthContext';
+import ConfirmarProvider from './components/ui/ConfirmarProvider';
+import LimiteError from './components/ui/LimiteError';
+import PantallaCarga from './components/ui/PantallaCarga';
 import Layout from './layouts/Layout';
 import Login from './pages/Login';
-import Productos from './pages/Productos';
-import Movimientos from './pages/Movimientos';
-import Configuracion from './pages/Configuracion';
 import Dashboard from './pages/Dashboard';
+
+const PAGINAS = {
+  Productos: () => import('./pages/Productos'),
+  Movimientos: () => import('./pages/Movimientos'),
+  Periodo: () => import('./pages/Periodo'),
+  Configuracion: () => import('./pages/Configuracion'),
+};
+const Productos = lazy(PAGINAS.Productos);
+const Movimientos = lazy(PAGINAS.Movimientos);
+const Periodo = lazy(PAGINAS.Periodo);
+const Configuracion = lazy(PAGINAS.Configuracion);
 
 function Rutas() {
   const { usuario, estado, esAdmin, reintentar } = useAuth();
 
-  if (estado === 'cargando') {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 size={40} className="animate-spin text-blue-600" />
-      </div>
-    );
-  }
+  // Con la sesión iniciada, las demás páginas se descargan de fondo para que abran al instante
+  useEffect(() => {
+    if (!usuario) return;
+    const espera = setTimeout(() => Object.values(PAGINAS).forEach((cargar) => cargar().catch(() => {})), 1500);
+    return () => clearTimeout(espera);
+  }, [usuario]);
+
+  if (estado === 'cargando') return <PantallaCarga />;
 
   if (estado === 'sin_conexion') {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-slate-600">
-        <p>No se pudo conectar con el servidor.</p>
-        <button onClick={reintentar} className="bg-blue-600 text-white px-5 py-2 rounded-xl font-medium">Reintentar</button>
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <CloudOff size={40} strokeWidth={1.5} className="text-stone-400" aria-hidden="true" />
+        <p className="text-lg font-semibold">No se pudo conectar con el servidor</p>
+        <button type="button" onClick={reintentar} className="btn btn-primario">Reintentar</button>
       </div>
     );
   }
@@ -35,21 +52,32 @@ function Rutas() {
     <Routes>
       <Route path="/" element={<Layout />}>
         <Route index element={<Dashboard />} />
+        <Route path="periodos/:id" element={<Periodo />} />
         <Route path="productos" element={<Productos />} />
         <Route path="movimientos" element={<Movimientos />} />
         <Route path="configuracion" element={esAdmin ? <Configuracion /> : <Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
   );
 }
 
 function App() {
+  const [cliente] = useState(crearCliente);
+
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <Rutas />
-      </AuthProvider>
-    </BrowserRouter>
+    <LimiteError>
+      <QueryClientProvider client={cliente}>
+        <BrowserRouter>
+          <AuthProvider>
+            <ConfirmarProvider>
+              <Rutas />
+            </ConfirmarProvider>
+          </AuthProvider>
+        </BrowserRouter>
+        <Toaster position="top-center" toastOptions={{ className: 'text-sm font-medium', duration: 3500 }} />
+      </QueryClientProvider>
+    </LimiteError>
   );
 }
 

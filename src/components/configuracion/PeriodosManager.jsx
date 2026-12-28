@@ -1,113 +1,83 @@
-import { Clock, Plus, ChevronDown, Calendar, Pencil, Trash2 } from 'lucide-react';
-import Modal from '../Modal';
-import { usePeriodos } from '../../hooks/usePeriodos';
+import { useState } from 'react';
+import { ChevronDown, Plus } from 'lucide-react';
+import api from '../../api/axios';
+import { useAccion, usePeriodos, useSemanas } from '../../api/consultas';
+import { formatearFecha } from '../../lib/formato';
+import Acciones from '../ui/Acciones';
+import Panel from '../ui/Panel';
+import Seccion from '../ui/Seccion';
+import { useConfirmar } from '../ui/ConfirmarContext';
+import FormFechas from './FormFechas';
 
-export default function PeriodosManager() {
-    const {
-        periodos, semanas, expanded, toggleExpand,
-        modalPeriodo, setModalPeriodo, abrirModalPeriodo, guardarPeriodo, eliminarPeriodo,
-        modalSemana, setModalSemana, abrirModalSemana, guardarSemana, eliminarSemana
-    } = usePeriodos();
+const NOMBRE = { nombre: 'nombre', etiqueta: 'Nombre', props: { placeholder: 'Ej.: Enero 2026' } };
+const NUMERO = { nombre: 'numero', etiqueta: 'Número de semana', props: { type: 'number', min: 1, inputMode: 'numeric' } };
+const rango = (x) => `${formatearFecha(x.fecha_inicio)} – ${formatearFecha(x.fecha_fin)}`;
+
+function Semanas({ periodo }) {
+    const confirmar = useConfirmar();
+    const consulta = useSemanas(periodo.id);
+    const semanas = consulta.data ?? [];
+    const [enEdicion, setEnEdicion] = useState(null);
+    const borrado = useAccion((s) => api.delete(`/periodos/semanas/${s.id}`), { exito: 'Semana eliminada', error: 'No se pudo eliminar la semana' });
+    const eliminar = async (s) => {
+        if (await confirmar({ titulo: 'Eliminar semana', detalle: `Se eliminará la semana ${s.numero} de «${periodo.nombre}».`, accion: 'Eliminar' })) borrado.mutate(s);
+    };
 
     return (
-        <div className="space-y-6">
-            {/* HEADER */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-4 rounded-xl border border-slate-100 shadow-sm gap-4">
-                <div className="flex items-center gap-3">
-                    <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Clock size={20} /></div>
-                    <div>
-                        <h3 className="font-bold text-slate-800">Ciclos de Tiempo</h3>
-                        <p className="text-xs text-slate-500">Periodos mensuales</p>
-                    </div>
-                </div>
-                <button 
-                    onClick={() => abrirModalPeriodo()} 
-                    className="w-full sm:w-auto text-sm bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors flex justify-center items-center gap-2"
-                >
-                    <Plus size={16} /> Nuevo Periodo
-                </button>
-            </div>
-
-            {/* LISTA PERIODOS */}
-            <div className="space-y-3">
-                {periodos.map(p => (
-                    <div key={p.id} className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm transition-all">
-                        <div onClick={() => toggleExpand(p.id)} className="p-4 sm:p-5 flex justify-between items-center cursor-pointer hover:bg-slate-50">
-                            <div className="flex items-center gap-3 sm:gap-4 overflow-hidden">
-                                <div className={`transition-transform duration-200 shrink-0 ${expanded === p.id ? 'rotate-180 text-blue-600' : 'text-slate-400'}`}><ChevronDown size={20} /></div>
-                                <div className="truncate">
-                                    <h4 className="font-bold text-slate-800 text-base sm:text-lg truncate">{p.nombre}</h4>
-                                    <div className="flex items-center gap-2 text-xs text-slate-500 mt-1 truncate">
-                                        <Calendar size={12} className="shrink-0" />
-                                        <span>{new Date(p.fecha_inicio).toLocaleDateString()} - {new Date(p.fecha_fin).toLocaleDateString()}</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="flex gap-2 shrink-0">
-                                <button onClick={(e) => { e.stopPropagation(); abrirModalPeriodo(p); }} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg"><Pencil size={18} /></button>
-                                <button onClick={(e) => eliminarPeriodo(p.id, e)} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg"><Trash2 size={18} /></button>
-                            </div>
-                        </div>
-
-                        {/* DETALLE SEMANAS */}
-                        {expanded === p.id && (
-                            <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-5 animate-in slide-in-from-top-2">
-                                <div className="flex justify-between items-center mb-4">
-                                    <h5 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Semanas</h5>
-                                    <button onClick={() => abrirModalSemana(p.id)} className="text-xs bg-white border border-slate-200 text-blue-600 px-3 py-1.5 rounded-lg font-medium hover:bg-blue-50 shadow-sm flex items-center gap-1">
-                                        <Plus size={14} /> Agregar
-                                    </button>
-                                </div>
-                                {semanas.length === 0 ? (
-                                    <div className="text-center p-4 text-slate-400 text-sm border-2 border-dashed border-slate-200 rounded-lg">Sin semanas.</div>
-                                ) : (
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                        {semanas.map(s => (
-                                            <div key={s.id} className="bg-white p-3 rounded-lg border border-slate-200 flex justify-between items-center group shadow-sm">
-                                                <div>
-                                                    <span className="font-bold text-slate-700 block">Semana {s.numero}</span>
-                                                    <span className="text-[10px] sm:text-xs text-slate-500">{new Date(s.fecha_inicio).toLocaleDateString()} - {new Date(s.fecha_fin).toLocaleDateString()}</span>
-                                                </div>
-                                                <div className="flex gap-1">
-                                                    <button onClick={() => abrirModalSemana(p.id, s)} className="p-1.5 text-slate-400 hover:text-blue-600 bg-slate-50 rounded"><Pencil size={14} /></button>
-                                                    <button onClick={() => eliminarSemana(s.id)} className="p-1.5 text-slate-400 hover:text-red-600 bg-slate-50 rounded"><Trash2 size={14} /></button>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
+        <div className="px-4 pb-4 sm:pl-14">
+            {consulta.isPending && <p className="py-2 text-sm text-stone-600">Cargando semanas…</p>}
+            {consulta.isError && <p className="py-2 text-sm text-red-800">No se pudieron cargar las semanas.</p>}
+            {consulta.data?.length === 0 && <p className="py-2 text-sm text-stone-600">Este periodo no tiene semanas.</p>}
+            <ul className="divide-y divide-stone-200">
+                {semanas.map((s) => (
+                    <li key={s.id} className="flex items-center justify-between gap-3 py-1 text-sm">
+                        <span><b className="font-medium">Semana {s.numero}</b> <span className="block sm:inline sm:ml-3 text-stone-600">{rango(s)}</span></span>
+                        <Acciones de={`semana ${s.numero}`} onEdit={() => setEnEdicion(s)} onDelete={() => eliminar(s)} />
+                    </li>
                 ))}
-            </div>
-
-            {/* MODALS */}
-            {modalPeriodo.show && (
-                <Modal title={modalPeriodo.editId ? "Editar" : "Nuevo Periodo"} onClose={() => setModalPeriodo({ ...modalPeriodo, show: false })}>
-                    <form onSubmit={guardarPeriodo} className="space-y-4">
-                        <div><label className="text-sm font-semibold">Nombre</label><input required className="w-full p-3 border rounded-xl" value={modalPeriodo.data.nombre} onChange={e => setModalPeriodo({ ...modalPeriodo, data: { ...modalPeriodo.data, nombre: e.target.value } })} /></div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div><label className="text-xs font-bold text-slate-500 uppercase">Inicio</label><input type="datetime-local" required className="w-full p-3 border rounded-xl mt-1" value={modalPeriodo.data.fecha_inicio} onChange={e => setModalPeriodo({ ...modalPeriodo, data: { ...modalPeriodo.data, fecha_inicio: e.target.value } })} /></div>
-                            <div><label className="text-xs font-bold text-slate-500 uppercase">Fin</label><input type="datetime-local" required className="w-full p-3 border rounded-xl mt-1" value={modalPeriodo.data.fecha_fin} onChange={e => setModalPeriodo({ ...modalPeriodo, data: { ...modalPeriodo.data, fecha_fin: e.target.value } })} /></div>
-                        </div>
-                        <button className="w-full bg-blue-600 text-white py-3 rounded-xl font-bold">Guardar</button>
-                    </form>
-                </Modal>
-            )}
-
-            {modalSemana.show && (
-                <Modal title={modalSemana.editId ? "Editar Semana" : "Nueva Semana"} onClose={() => setModalSemana({ ...modalSemana, show: false })}>
-                    <form onSubmit={guardarSemana} className="space-y-4">
-                        <div><label className="text-sm font-semibold">Número Semana</label><input type="number" required className="w-full p-3 border rounded-xl" value={modalSemana.data.numero} onChange={e => setModalSemana({ ...modalSemana, data: { ...modalSemana.data, numero: e.target.value } })} /></div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div><label className="text-xs font-bold text-slate-500 uppercase">Inicio</label><input type="datetime-local" required className="w-full p-3 border rounded-xl mt-1" value={modalSemana.data.fecha_inicio} onChange={e => setModalSemana({ ...modalSemana, data: { ...modalSemana.data, fecha_inicio: e.target.value } })} /></div>
-                            <div><label className="text-xs font-bold text-slate-500 uppercase">Fin</label><input type="datetime-local" required className="w-full p-3 border rounded-xl mt-1" value={modalSemana.data.fecha_fin} onChange={e => setModalSemana({ ...modalSemana, data: { ...modalSemana.data, fecha_fin: e.target.value } })} /></div>
-                        </div>
-                        <button className="w-full bg-blue-600 text-white py-3 rounded-xl font-bold">Guardar</button>
-                    </form>
-                </Modal>
+            </ul>
+            <button type="button" onClick={() => setEnEdicion({ numero: Math.max(0, ...semanas.map((s) => s.numero)) + 1 })} className="btn btn-claro mt-2"><Plus size={16} aria-hidden="true" /> Añadir semana</button>
+            {enEdicion && (
+                <FormFechas que="Semana" elemento={enEdicion} campo={NUMERO} extra={{ periodo_id: periodo.id }} onClose={() => setEnEdicion(null)}
+                    url={enEdicion.id ? `/periodos/semanas/${enEdicion.id}` : `/periodos/${periodo.id}/semanas`} />
             )}
         </div>
+    );
+}
+
+export default function PeriodosManager() {
+    const confirmar = useConfirmar();
+    const consulta = usePeriodos();
+    const periodos = consulta.data ?? [];
+    const [abierto, setAbierto] = useState(null);
+    const [enEdicion, setEnEdicion] = useState(null);
+    const borrado = useAccion((p) => api.delete(`/periodos/${p.id}`), { exito: 'Periodo eliminado', error: 'No se pudo eliminar el periodo' });
+    const eliminar = async (p) => {
+        if (await confirmar({ titulo: 'Eliminar periodo', detalle: `Se eliminarán «${p.nombre}» y sus semanas. Esta acción no se puede deshacer.`, accion: 'Eliminar' })) borrado.mutate(p);
+    };
+
+    return (
+        <Seccion titulo="Periodos" detalle="Abre un periodo para ver y editar sus semanas." boton="Nuevo periodo" onCrear={() => setEnEdicion({})}>
+            <Panel consulta={consulta} vacio={periodos.length === 0} titulo="Todavía no hay periodos" detalle="Crea el primero para poder registrar movimientos.">
+                <ul className="divide-y divide-stone-200">
+                    {periodos.map((p) => (
+                        <li key={p.id}>
+                            <div className="flex items-center gap-2 pr-3 hover:bg-stone-50">
+                                <button type="button" aria-expanded={abierto === p.id} onClick={() => setAbierto(abierto === p.id ? null : p.id)} className="flex-1 flex items-center gap-4 p-4 text-left">
+                                    <ChevronDown size={20} aria-hidden="true" className={`shrink-0 text-stone-500 transition-transform ${abierto === p.id ? '' : '-rotate-90'}`} />
+                                    <span><span className="block font-medium">{p.nombre}</span><span className="text-sm text-stone-600">{rango(p)}</span></span>
+                                </button>
+                                <Acciones de={p.nombre} onEdit={() => setEnEdicion(p)} onDelete={() => eliminar(p)} />
+                            </div>
+                            {abierto === p.id && <Semanas periodo={p} />}
+                        </li>
+                    ))}
+                </ul>
+            </Panel>
+            {enEdicion && (
+                <FormFechas que="Periodo" elemento={enEdicion} campo={NOMBRE} extra={{ activo: enEdicion.activo ?? true }} onClose={() => setEnEdicion(null)}
+                    url={enEdicion.id ? `/periodos/${enEdicion.id}` : '/periodos/'} />
+            )}
+        </Seccion>
     );
 }

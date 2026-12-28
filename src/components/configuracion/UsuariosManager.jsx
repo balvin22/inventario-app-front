@@ -1,80 +1,83 @@
-import { Users, Plus, Pencil, UserCheck, UserX } from 'lucide-react';
-import Modal from '../Modal';
+import { useState } from 'react';
+import { UserCheck, UserX } from 'lucide-react';
+import api from '../../api/axios';
+import { useAccion, useDatos } from '../../api/consultas';
 import { useAuth } from '../../context/AuthContext';
-import { useUsuarios } from '../../hooks/useUsuarios';
+import Acciones from '../ui/Acciones';
+import BotonGuardar from '../ui/BotonGuardar';
+import Campo from '../ui/Campo';
+import Modal from '../ui/Modal';
+import Panel from '../ui/Panel';
+import Seccion from '../ui/Seccion';
+import { useConfirmar } from '../ui/ConfirmarContext';
 
-const CAMPO = 'w-full p-2.5 border rounded-lg mt-1 focus:ring-2 focus:ring-blue-100 outline-none disabled:bg-slate-100 disabled:text-slate-500';
+function UsuarioForm({ cuenta, esPropia, onClose }) {
+    const editando = Boolean(cuenta.id);
+    const [datos, setDatos] = useState({ nombre: cuenta.nombre ?? '', usuario: cuenta.usuario ?? '', password: '', rol: cuenta.rol ?? 'operador' });
+    const cambiar = (e) => setDatos({ ...datos, [e.target.name]: e.target.value });
+    const guardado = useAccion(() => {
+        if (!editando) return api.post('/usuarios/', datos);
+        const cambios = { nombre: datos.nombre, rol: datos.rol };
+        if (datos.password) cambios.password = datos.password;
+        return api.patch(`/usuarios/${cuenta.id}`, cambios);
+    }, { exito: 'Usuario guardado', error: 'No se pudo guardar el usuario', alTerminar: onClose });
+
+    return (
+        <Modal titulo={editando ? 'Editar usuario' : 'Nuevo usuario'} onClose={onClose}>
+            <form onSubmit={(e) => { e.preventDefault(); guardado.mutate(); }} className="space-y-5">
+                <Campo etiqueta="Nombre"><input required name="nombre" maxLength={100} value={datos.nombre} onChange={cambiar} className="campo" data-inicial /></Campo>
+                <Campo etiqueta="Usuario para entrar"><input required name="usuario" minLength={3} maxLength={50} disabled={editando} autoComplete="off" autoCapitalize="none" value={datos.usuario} onChange={cambiar} className="campo" /></Campo>
+                <Campo etiqueta={editando ? 'Contraseña nueva' : 'Contraseña'} opcional={editando}>
+                    <input type="password" name="password" required={!editando} minLength={8} maxLength={128} autoComplete="new-password" placeholder="Mínimo 8 caracteres" value={datos.password} onChange={cambiar} className="campo" />
+                </Campo>
+                <Campo etiqueta="Rol">
+                    <select name="rol" disabled={esPropia} value={datos.rol} onChange={cambiar} className="campo">
+                        <option value="operador">Operador: registra y edita movimientos</option>
+                        <option value="admin">Administrador: acceso completo</option>
+                    </select>
+                </Campo>
+                <BotonGuardar guardando={guardado.isPending} />
+            </form>
+        </Modal>
+    );
+}
 
 export default function UsuariosManager() {
     const { usuario: actual } = useAuth();
-    const {
-        usuarios, showModal, setShowModal,
-        formData, setFormData, editingId,
-        abrirCrear, abrirEditar, guardarUsuario, cambiarActivo
-    } = useUsuarios();
-    const cambiar = (campo) => (e) => setFormData({ ...formData, [campo]: e.target.value });
+    const confirmar = useConfirmar();
+    const consulta = useDatos('/usuarios/');
+    const usuarios = consulta.data ?? [];
+    const [enEdicion, setEnEdicion] = useState(null);
+    const estado = useAccion((u) => api.patch(`/usuarios/${u.id}`, { activo: !u.activo }), {
+        exito: (u) => (u.activo ? 'Usuario desactivado' : 'Usuario activado'), error: 'No se pudo cambiar el usuario',
+    });
+    const cambiarActivo = async (u) => {
+        if (!u.activo || await confirmar({ titulo: 'Desactivar usuario', detalle: `${u.nombre} no podrá entrar y se cerrarán sus sesiones. Sus registros se conservan.`, accion: 'Desactivar' })) estado.mutate(u);
+    };
 
     return (
-        <div className="space-y-6">
-            {/* HEADER */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-4 rounded-xl border border-slate-100 shadow-sm gap-4">
-                <div className="flex items-center gap-3">
-                    <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><Users size={20} /></div>
-                    <div>
-                        <h3 className="font-bold text-slate-800">Usuarios</h3>
-                        <p className="text-xs text-slate-500">Quién puede entrar y con qué permisos</p>
-                    </div>
-                </div>
-                <button onClick={abrirCrear} className="w-full sm:w-auto text-sm bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors flex justify-center items-center gap-2">
-                    <Plus size={16} /> Nuevo Usuario
-                </button>
-            </div>
-
-            {/* LISTA */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-100">
-                {usuarios.map(u => (
-                    <div key={u.id} className="p-4 flex justify-between items-center gap-3">
-                        <div className={`min-w-0 ${u.activo ? '' : 'opacity-50'}`}>
-                            <p className="font-bold text-slate-700 truncate">{u.nombre}</p>
-                            <p className="text-xs text-slate-500 truncate">
-                                {u.usuario} • {u.rol === 'admin' ? 'Administrador' : 'Operador'}{!u.activo && ' • Inactivo'}
-                            </p>
-                        </div>
-                        <div className="flex gap-2 shrink-0">
-                            <button onClick={() => abrirEditar(u)} title="Editar" className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg"><Pencil size={18} /></button>
-                            {u.id !== actual.id && (
-                                <button onClick={() => cambiarActivo(u)} title={u.activo ? 'Desactivar' : 'Activar'} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg">
-                                    {u.activo ? <UserX size={18} /> : <UserCheck size={18} />}
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            {/* MODAL */}
-            {showModal && (
-                <Modal title={editingId ? 'Editar Usuario' : 'Nuevo Usuario'} onClose={() => setShowModal(false)}>
-                    <form onSubmit={guardarUsuario} className="space-y-4">
-                        <label className="block text-sm font-semibold text-slate-700">Nombre
-                            <input required maxLength={100} className={CAMPO} value={formData.nombre} onChange={cambiar('nombre')} />
-                        </label>
-                        <label className="block text-sm font-semibold text-slate-700">Usuario
-                            <input required minLength={3} maxLength={50} disabled={!!editingId} autoComplete="off" autoCapitalize="none" className={CAMPO} value={formData.usuario} onChange={cambiar('usuario')} />
-                        </label>
-                        <label className="block text-sm font-semibold text-slate-700">{editingId ? 'Nueva contraseña (opcional)' : 'Contraseña'}
-                            <input type="password" required={!editingId} minLength={8} maxLength={128} autoComplete="new-password" placeholder="Mínimo 8 caracteres" className={CAMPO} value={formData.password} onChange={cambiar('password')} />
-                        </label>
-                        <label className="block text-sm font-semibold text-slate-700">Rol
-                            <select disabled={editingId === actual.id} className={CAMPO} value={formData.rol} onChange={cambiar('rol')}>
-                                <option value="operador">Operador</option>
-                                <option value="admin">Administrador</option>
-                            </select>
-                        </label>
-                        <button className="w-full bg-blue-600 text-white py-3 rounded-xl font-medium hover:bg-blue-700">Guardar</button>
-                    </form>
-                </Modal>
-            )}
-        </div>
+        <Seccion titulo="Usuarios" detalle="Quién puede entrar y con qué permisos." boton="Nuevo usuario" onCrear={() => setEnEdicion({})}>
+            <Panel consulta={consulta} vacio={false}>
+                <ul className="divide-y divide-stone-200">
+                    {usuarios.map((u) => (
+                        <li key={u.id} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-stone-50">
+                            <span className={`min-w-0 ${u.activo ? '' : 'text-stone-500'}`}>
+                                <span className="block font-medium truncate">{u.nombre}{u.id === actual.id && <span className="font-normal text-stone-500"> (tú)</span>}</span>
+                                <span className="text-sm text-stone-600">{u.usuario} · {u.rol === 'admin' ? 'Administrador' : 'Operador'}{!u.activo && ' · Inactivo'}</span>
+                            </span>
+                            <span className="flex shrink-0">
+                                <Acciones de={u.nombre} onEdit={() => setEnEdicion(u)} />
+                                {u.id !== actual.id && (
+                                    <button type="button" onClick={() => cambiarActivo(u)} className="btn-icono" title={u.activo ? 'Desactivar' : 'Activar'} aria-label={`${u.activo ? 'Desactivar' : 'Activar'} a ${u.nombre}`}>
+                                        {u.activo ? <UserX size={18} /> : <UserCheck size={18} />}
+                                    </button>
+                                )}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            </Panel>
+            {enEdicion && <UsuarioForm cuenta={enEdicion} esPropia={enEdicion.id === actual.id} onClose={() => setEnEdicion(null)} />}
+        </Seccion>
     );
 }
