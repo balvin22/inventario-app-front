@@ -8,7 +8,7 @@ export default function Seccion({ titulo, detalle, boton, onCrear, children }) {
                     <h2 className="text-lg font-semibold">{titulo}</h2>
                     <p className="text-sm text-stone-600">{detalle}</p>
                 </div>
-                <button type="button" onClick={onCrear} className="btn btn-primario"><Plus size={18} aria-hidden="true" /> {boton}</button>
+                {boton && <button type="button" onClick={onCrear} className="btn btn-primario"><Plus size={18} aria-hidden="true" /> {boton}</button>}
             </div>
             {children}
         </section>

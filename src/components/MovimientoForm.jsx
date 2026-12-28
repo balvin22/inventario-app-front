@@ -70,7 +70,8 @@ export default function MovimientoForm({ onClose, initialData }) {
         guardado.mutate({
             otro: e.nativeEvent.submitter?.name === 'otro',
             cuerpo: {
-                fecha: new Date(datos.fecha).toISOString(),
+                // El campo no muestra los segundos: si la fecha no cambió, se conserva la original
+                fecha: initialData && datos.fecha === aFechaLocalInput(initialData.fecha) ? initialData.fecha : new Date(datos.fecha).toISOString(),
                 producto_id: Number(datos.producto_id),
                 tipo: datos.tipo,
                 cantidad: Number(datos.cantidad),

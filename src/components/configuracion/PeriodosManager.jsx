@@ -53,7 +53,7 @@ export default function PeriodosManager() {
     const [enEdicion, setEnEdicion] = useState(null);
     const borrado = useAccion((p) => api.delete(`/periodos/${p.id}`), { exito: 'Periodo eliminado', error: 'No se pudo eliminar el periodo' });
     const eliminar = async (p) => {
-        if (await confirmar({ titulo: 'Eliminar periodo', detalle: `Se eliminarán «${p.nombre}» y sus semanas. Esta acción no se puede deshacer.`, accion: 'Eliminar' })) borrado.mutate(p);
+        if (await confirmar({ titulo: 'Eliminar periodo', detalle: `Se eliminarán «${p.nombre}» y sus semanas. Quedará constancia en el historial.`, accion: 'Eliminar' })) borrado.mutate(p);
     };
 
     return (

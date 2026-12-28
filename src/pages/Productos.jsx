@@ -30,7 +30,7 @@ export default function Productos() {
 
     const borrado = useAccion((p) => api.delete(`/productos/${p.id}`), { exito: 'Producto eliminado', error: 'No se pudo eliminar el producto' });
     const eliminar = async (p) => {
-        if (await confirmar({ titulo: 'Eliminar producto', detalle: `«${p.nombre}» se quitará del catálogo. Esta acción no se puede deshacer.`, accion: 'Eliminar' })) borrado.mutate(p);
+        if (await confirmar({ titulo: 'Eliminar producto', detalle: `«${p.nombre}» se quitará del catálogo. Quedará constancia en el historial.`, accion: 'Eliminar' })) borrado.mutate(p);
     };
     const nuevo = esAdmin && <button type="button" onClick={() => setEnEdicion({})} className="btn btn-primario"><Plus size={18} aria-hidden="true" /> Nuevo producto</button>;
 

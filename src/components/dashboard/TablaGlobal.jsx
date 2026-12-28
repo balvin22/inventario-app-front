@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { formatearNumero } from '../../lib/formato';
 import { COLUMNA_FIJA, CeldaProducto, CeldaSaldo, EntradasSalidas } from './Celdas';
 
-export default function TablaGlobal({ periodos, filas }) {
+export default function TablaGlobal({ periodos, filas, conMinimo }) {
     return (
         <div className="overflow-x-auto">
             <table className="w-full border-separate border-spacing-0 [&_tr:not(:last-child)>*]:border-b [&_thead_th]:border-b [&_*]:border-stone-200">
@@ -24,7 +24,7 @@ export default function TablaGlobal({ periodos, filas }) {
                     {filas.map((fila) => (
                         <tr key={fila.producto_id} className="group hover:bg-stone-50">
                             <CeldaProducto fila={fila} />
-                            <CeldaSaldo valores={fila.global} />
+                            <CeldaSaldo valores={fila.global} minimo={conMinimo ? fila.stock_minimo : null} />
                             {periodos.map((p) => {
                                 const celda = fila.periodos[p.id];
                                 const hayMovimiento = celda && (celda.entradas > 0 || celda.salidas > 0);
