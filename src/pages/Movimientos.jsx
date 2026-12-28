@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Truck } from 'lucide-react';
+import { ClipboardCheck, Plus, Truck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { useAccion, usePagina, usePeriodos, useProductosTodos } from '../api/consultas';
@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { formatearNumero, plural } from '../lib/formato';
 import { useFiltros } from '../lib/useFiltros';
 import MovimientoForm from '../components/MovimientoForm';
+import AjusteForm from '../components/movimientos/AjusteForm';
 import MovimientosTable from '../components/movimientos/MovimientosTable';
 import MovimientosToolbar from '../components/movimientos/MovimientosToolbar';
 import Cabecera from '../components/ui/Cabecera';
@@ -21,6 +22,7 @@ export default function Movimientos() {
     const confirmar = useConfirmar();
     const { filtros, pagina, cambiar, irAPagina, limpiar, hayFiltros } = useFiltros(['tipo', 'buscar', 'periodo', 'semana', 'destino']);
     const [enEdicion, setEnEdicion] = useState(null); // {} al crear, el movimiento al editar
+    const [ajustando, setAjustando] = useState(false);
 
     const { data: productos = [] } = useProductosTodos();
     const { data: periodos = [] } = usePeriodos();
@@ -31,7 +33,8 @@ export default function Movimientos() {
     const consulta = usePagina('/movimientos/', {
         page: pagina, limit: 25,
         search: filtros.buscar || undefined,
-        tipo: filtros.tipo || undefined,
+        tipo: filtros.tipo === 'ajuste' ? undefined : filtros.tipo || undefined,
+        ajuste: filtros.tipo ? filtros.tipo === 'ajuste' : undefined,
         periodo_id: filtros.periodo || undefined,
         semana_id: filtros.semana || undefined,
         destino_tipo: filtros.destino === TERCEROS ? 'tercero' : undefined,
@@ -41,7 +44,7 @@ export default function Movimientos() {
 
     const borrado = useAccion((m) => api.delete(`/movimientos/${m.id}`), { exito: 'Movimiento eliminado', error: 'No se pudo eliminar el movimiento' });
     const eliminar = async (m) => {
-        const detalle = `Se eliminará la ${m.tipo} de ${formatearNumero(m.cantidad)} de «${nombreProducto(m.producto_id)}» y cambiarán las existencias. Quedará constancia en el historial.`;
+        const detalle = `Se eliminará ${m.ajuste ? 'el ajuste' : `la ${m.tipo}`} de ${formatearNumero(m.cantidad)} de «${nombreProducto(m.producto_id)}» y cambiarán las existencias. Quedará constancia en el historial.`;
         if (await confirmar({ titulo: 'Eliminar movimiento', detalle, accion: 'Eliminar' })) borrado.mutate(m);
     };
 
@@ -49,6 +52,7 @@ export default function Movimientos() {
         <div className="space-y-6">
             <Cabecera titulo="Movimientos" detalle={consulta.data ? plural(consulta.data.total, 'registro', 'registros') + (hayFiltros ? ' con estos filtros' : ' en total') : 'Entradas y salidas de la bodega'}>
                 <Link to="/movimientos/despacho" className="btn btn-claro"><Truck size={18} aria-hidden="true" /> Despacho</Link>
+                {esAdmin && <button type="button" onClick={() => setAjustando(true)} className="btn btn-claro"><ClipboardCheck size={18} aria-hidden="true" /> Ajustar por conteo</button>}
                 <button type="button" onClick={() => setEnEdicion({})} className="btn btn-primario"><Plus size={18} aria-hidden="true" /> Registrar movimiento</button>
             </Cabecera>
 
@@ -64,6 +68,7 @@ export default function Movimientos() {
             </Panel>
 
             {enEdicion && <MovimientoForm initialData={enEdicion.id ? enEdicion : null} onClose={() => setEnEdicion(null)} />}
+            {ajustando && <AjusteForm onClose={() => setAjustando(false)} />}
         </div>
     );
 }

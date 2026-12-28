@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { useAccion, useDatos, usePeriodoReciente, usePeriodos, useProductosTodos, useSemanas } from '../api/consultas';
 import { CATEGORIAS } from '../lib/categorias';
-import { aFechaLocalInput, formatearNumero, nuevoEnvio } from '../lib/formato';
+import { aFechaLocalInput, formatearFecha, formatearNumero, plural, nuevoEnvio } from '../lib/formato';
 import { casillasDe, claveEmpaque, contar, desglose, equivalencias, errorCasillas, enPlural, medidaTotal, sumarCasillas } from '../lib/unidades';
 import Casillas from './movimientos/Casillas';
 import CamposDestino from './movimientos/CamposDestino';
@@ -68,6 +68,11 @@ export default function MovimientoForm({ onClose, initialData }) {
     const final = total > 0 ? queda : disponible;
     const faltante = final < 0 ? equivalencias(final, producto ?? {}).join(' · ') : '';
     const superaStock = esSalida && total > 0 && total > disponible;
+
+    // El grano suele entrar una vez por periodo: si ya hay entradas, se avisa por si es la misma
+    const { data: previas } = useDatos('/movimientos/', { producto_id: datos.producto_id, periodo_id: periodoId, tipo: 'entrada', ajuste: false, limit: 1 },
+        { enabled: Boolean(!initialData && !esSalida && categoria === 'grano' && periodoId), staleTime: 0 });
+    const ultima = previas?.data[0];
 
     const guardado = useAccion(
         ({ cuerpo }) => (initialData ? api.patch(`/movimientos/${initialData.id}`, cuerpo) : api.post('/movimientos/', cuerpo)),
@@ -155,6 +160,13 @@ export default function MovimientoForm({ onClose, initialData }) {
                     <p role="status" className="flex items-start gap-2 -mt-2 px-3 py-2.5 rounded-lg bg-amber-100 text-sm text-amber-900">
                         <AlertTriangle size={18} className="shrink-0" aria-hidden="true" />
                         <span>La salida supera el stock disponible ({formatearNumero(disponible)}). Puedes registrarla de todos modos.</span>
+                    </p>
+                )}
+
+                {previas?.total > 0 && (
+                    <p role="status" className="flex items-start gap-2 -mt-2 px-3 py-2.5 rounded-lg bg-amber-100 text-sm text-amber-900">
+                        <AlertTriangle size={18} className="shrink-0" aria-hidden="true" />
+                        <span>Ya hay {plural(previas.total, 'entrada', 'entradas')} de este producto en el periodo; la última, de {formatearNumero(ultima.cantidad)} el {formatearFecha(ultima.fecha)}. Si es otra distinta, regístrala.</span>
                     </p>
                 )}
 

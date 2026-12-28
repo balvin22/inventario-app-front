@@ -1,4 +1,4 @@
-import { formatearNumero } from '../../lib/formato';
+import { conSigno, formatearNumero } from '../../lib/formato';
 import { equivalencias, presentacion } from '../../lib/unidades';
 import { IconoCategoria } from '../ui/Categoria';
 
@@ -15,11 +15,12 @@ export function CeldaProducto({ fila }) {
     );
 }
 
-export function EntradasSalidas({ entradas, salidas }) {
+export function EntradasSalidas({ entradas, salidas, ajustes }) {
     return (
         <span className="flex justify-end gap-2 text-xs">
             {entradas > 0 && <span className="text-emerald-700">+{formatearNumero(entradas)}</span>}
             {salidas > 0 && <span className="text-stone-500">−{formatearNumero(salidas)}</span>}
+            {Boolean(ajustes) && <span className="text-sky-800 whitespace-nowrap">Ajuste {conSigno(ajustes)}</span>}
         </span>
     );
 }
