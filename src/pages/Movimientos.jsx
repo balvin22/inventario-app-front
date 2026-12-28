@@ -60,7 +60,7 @@ export default function Movimientos() {
                 accion={hayFiltros && <button type="button" onClick={limpiar} className="btn btn-claro">Quitar filtros</button>}
                 pie={<Paginacion page={pagina} totalPages={consulta.data?.total_pages ?? 0} setPage={irAPagina} loading={consulta.isFetching} />}>
                 <MovimientosTable movimientos={movimientos} onEdit={setEnEdicion} onDelete={esAdmin ? eliminar : undefined}
-                    getProdName={nombreProducto} getUnidad={(id) => productos.find((p) => p.id === id)?.unidad} getPeriodoName={nombrePeriodo} />
+                    getProdName={nombreProducto} getProducto={(id) => productos.find((p) => p.id === id)} getPeriodoName={nombrePeriodo} />
             </Panel>
 
             {enEdicion && <MovimientoForm initialData={enEdicion.id ? enEdicion : null} onClose={() => setEnEdicion(null)} />}

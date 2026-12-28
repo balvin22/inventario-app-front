@@ -1,14 +1,15 @@
 import { claveEmpaque, claveSueltas, etiquetaEmpaque, etiquetaSueltas } from '../../lib/unidades';
 
 /**
- * Una casilla por cada empaque del producto y otra para las unidades sueltas. Se rellena lo que haya.
+ * Una casilla por cada empaque del producto y otra para las unidades. Se rellenan unas, otras o ambas, y se suman.
  * Con una sola casilla el navegador ya exige un valor mayor que cero; con varias lo comprueba errorCasillas.
  * valores: { claveEmpaque | claveSueltas: texto }
  */
 export default function Casillas({ producto, empaques, valores, onCambio, onKeyDown, obligatoria, compacta }) {
+    const combinadas = empaques.some((e) => Number(valores[claveEmpaque(e)]) > 0);
     const casillas = [
         ...empaques.map((e) => ({ clave: claveEmpaque(e), etiqueta: etiquetaEmpaque(e), paso: 1 })),
-        { clave: claveSueltas, etiqueta: etiquetaSueltas(producto, empaques.length > 0), paso: 0.01 },
+        { clave: claveSueltas, etiqueta: etiquetaSueltas(producto, empaques.length > 0, combinadas), paso: 0.01 },
     ];
     const nombreCompleto = (etiqueta) => (compacta ? `${producto.nombre}: ${etiqueta}` : etiqueta);
 

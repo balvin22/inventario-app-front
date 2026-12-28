@@ -46,15 +46,21 @@ export function enEmpaques(total, empaques, unidad) {
     return detalleConteo(total, [{ ...e, cantidad: Math.floor(redondear(total / e.unidades)) }], unidad);
 }
 
+/** El desglose de un total: como se contó o, si se escribió todo en unidades, a cuántos empaques equivale. */
+export const desglose = (total, contados, { empaques, unidad }) => (contados ? detalleConteo(total, contados, unidad) : enEmpaques(total, empaques, unidad));
+
 // --- Casillas de cantidad: una por empaque y otra para las sueltas ---
 export const claveSueltas = 'sueltas';
 const capital = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
 export const etiquetaEmpaque = (e) => `${capital(enPlural(e.nombre))} × ${formatearNumero(e.unidades)}`;
-export function etiquetaSueltas(producto, hayEmpaques) {
+// Son «sueltas» solo si acompañan a algún empaque: también se puede escribir el total en unidades
+export function etiquetaSueltas(producto, hayEmpaques, combinadas) {
     const unidad = producto?.unidad || (hayEmpaques ? 'unidad' : '');
     if (!unidad) return 'Cantidad';
-    // «libras sueltas», «paquetes sueltos»
-    return hayEmpaques ? `${capital(enPlural(unidad))} ${/(o|e|ón)$/.test(unidad) ? 'sueltos' : 'sueltas'}` : `Cantidad (${enPlural(unidad)})`;
+    if (!hayEmpaques) return `Cantidad (${enPlural(unidad)})`;
+    if (!combinadas) return capital(enPlural(unidad));
+    // «Libras sueltas», «Paquetes sueltos»
+    return `${capital(enPlural(unidad))} ${/(o|e|ón)$/.test(unidad) ? 'sueltos' : 'sueltas'}`;
 }
 
 /** Suma lo escrito en las casillas. Devuelve lo que se envía al servidor: { cantidad, empaques }. */

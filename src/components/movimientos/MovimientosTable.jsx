@@ -1,6 +1,6 @@
 import { ArrowDownLeft, ArrowUpRight, Truck, User } from 'lucide-react';
 import { formatearFecha, formatearHora, formatearNumero } from '../../lib/formato';
-import { detalleConteo } from '../../lib/unidades';
+import { desglose } from '../../lib/unidades';
 import Acciones from '../ui/Acciones';
 
 function Tipo({ tipo }) {
@@ -13,9 +13,9 @@ function Tipo({ tipo }) {
     );
 }
 
-function ComoSeConto({ m, unidad }) {
-    if (!m.empaques) return null;
-    return detalleConteo(m.cantidad, m.empaques, unidad).split(' + ').map((parte, i) => (
+function Desglose({ m, producto }) {
+    const texto = desglose(m.cantidad, m.empaques, producto ?? {});
+    return texto && texto.split(' + ').map((parte, i) => (
         <span key={i} className="block text-xs font-normal text-stone-600 whitespace-nowrap">{i > 0 && '+ '}{parte}</span>
     ));
 }
@@ -27,7 +27,7 @@ function Destino({ m }) {
     return <span className="inline-flex items-start gap-1.5"><Icono size={16} className="shrink-0 mt-0.5 text-stone-400" aria-hidden="true" /><span className="wrap-anywhere">{texto}</span></span>;
 }
 
-export default function MovimientosTable({ movimientos, onEdit, onDelete, getProdName, getUnidad, getPeriodoName }) {
+export default function MovimientosTable({ movimientos, onEdit, onDelete, getProdName, getProducto, getPeriodoName }) {
     return (
         <table className="block md:table w-full">
             <thead className="hidden md:table-header-group bg-stone-50 border-b border-stone-200">
@@ -52,7 +52,7 @@ export default function MovimientosTable({ movimientos, onEdit, onDelete, getPro
                             </td>
                             <th scope="row" className="col-start-1 row-start-1 text-left font-medium text-base md:text-sm">{producto}</th>
                             <td className="col-start-1 row-start-2"><Tipo tipo={m.tipo} /></td>
-                            <td className="col-start-2 row-start-1 text-right text-lg md:text-base font-bold">{formatearNumero(m.cantidad)}<ComoSeConto m={m} unidad={getUnidad(m.producto_id)} /></td>
+                            <td className="col-start-2 row-start-1 text-right text-lg md:text-base font-bold">{formatearNumero(m.cantidad)}<Desglose m={m} producto={getProducto(m.producto_id)} /></td>
                             <td className="col-start-1 row-start-4">
                                 <Destino m={m} />
                                 {m.usuario_nombre && <span className="block mt-0.5 text-xs text-stone-500">Registró: {m.usuario_nombre}</span>}

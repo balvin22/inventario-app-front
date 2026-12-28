@@ -7,7 +7,7 @@ import { useAccion, useDatos, usePeriodoReciente, usePeriodos, useProductosTodos
 import { useAuth } from '../context/AuthContext';
 import { CATEGORIAS } from '../lib/categorias';
 import { aFechaLocalInput, formatearNumero, plural } from '../lib/formato';
-import { claveSueltas, contar, detalleConteo, errorCasillas, hayEscrito, redondear, sumarCasillas } from '../lib/unidades';
+import { claveSueltas, contar, desglose, errorCasillas, hayEscrito, medidaTotal, redondear, sumarCasillas } from '../lib/unidades';
 import { useBorrador } from '../lib/useBorrador';
 import Casillas from '../components/movimientos/Casillas';
 import CamposDestino from '../components/movimientos/CamposDestino';
@@ -34,6 +34,7 @@ function FilaProducto({ producto, stock, casillas, onCasillas }) {
     const queda = redondear(stock - total);
     const escrito = hayEscrito(casillas);
     const falta = total > 0 && queda < -0.0001;
+    const detalle = total > 0 ? [desglose(total, contados, producto), medidaTotal(total, producto)].filter(Boolean).join(' · ') : '';
 
     // Intro pasa a la casilla siguiente en lugar de enviar el despacho a medias
     const alPulsar = (e) => {
@@ -49,9 +50,10 @@ function FilaProducto({ producto, stock, casillas, onCasillas }) {
             <div className="flex-1 min-w-36">
                 <p className="text-sm font-medium wrap-break-word">{producto.nombre}</p>
                 <p className={`text-sm tabular-nums ${falta ? 'font-medium text-amber-800' : 'text-stone-600'}`}>
-                    Stock {producto.unidad ? contar(stock, producto.unidad) : formatearNumero(stock)}{contados && ` · salen ${formatearNumero(total)}`}{total > 0 && ` · quedarán ${formatearNumero(queda)}`}
+                    Stock {producto.unidad ? contar(stock, producto.unidad) : formatearNumero(stock)}{total > 0 && ` · quedarán ${formatearNumero(queda)}`}
                     {falta && <AlertTriangle size={16} className="inline ml-1.5 -mt-0.5 text-amber-700" aria-label="Supera el stock" />}
                 </p>
+                {detalle && <p className="text-sm text-stone-600 tabular-nums">Salen <b className="font-semibold text-stone-900">{producto.unidad ? contar(total, producto.unidad) : formatearNumero(total)}</b> = {detalle}</p>}
             </div>
             <div className={`grid gap-2 ${empaques.length ? 'grid-cols-2 w-full sm:w-auto sm:grid-cols-[repeat(2,7.5rem)]' : 'w-28 sm:w-30'}`}>
                 <Casillas compacta producto={producto} empaques={empaques} valores={casillas} onKeyDown={alPulsar} onCambio={(clave, valor) => onCasillas({ ...casillas, [clave]: valor })} />
@@ -70,7 +72,7 @@ function Repaso({ items, nombres, destino, periodo, avisos }) {
                     const p = nombres.get(i.producto_id);
                     return (
                         <li key={i.producto_id} className="flex justify-between gap-4 py-2">
-                            <span className="min-w-0 wrap-break-word">{p.nombre}{i.empaques && <span className="block text-xs text-stone-600">{detalleConteo(i.cantidad, i.empaques, p.unidad)}</span>}</span>
+                            <span className="min-w-0 wrap-break-word">{p.nombre}{desglose(i.cantidad, i.empaques, p) && <span className="block text-xs text-stone-600">{desglose(i.cantidad, i.empaques, p)}</span>}</span>
                             <b className="shrink-0 font-semibold text-stone-900 tabular-nums">{p.unidad ? contar(i.cantidad, p.unidad) : formatearNumero(i.cantidad)}</b>
                         </li>
                     );

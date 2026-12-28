@@ -5,7 +5,7 @@ import api from '../api/axios';
 import { useAccion, useDatos, usePeriodoReciente, usePeriodos, useProductosTodos, useSemanas } from '../api/consultas';
 import { CATEGORIAS } from '../lib/categorias';
 import { aFechaLocalInput, formatearNumero } from '../lib/formato';
-import { casillasDe, claveEmpaque, contar, detalleConteo, enEmpaques, errorCasillas, medidaTotal, sumarCasillas } from '../lib/unidades';
+import { casillasDe, claveEmpaque, contar, desglose, errorCasillas, enPlural, medidaTotal, sumarCasillas } from '../lib/unidades';
 import Casillas from './movimientos/Casillas';
 import CamposDestino from './movimientos/CamposDestino';
 import Campo from './ui/Campo';
@@ -118,9 +118,12 @@ export default function MovimientoForm({ onClose, initialData }) {
                             ))}
                         </select>
                     </Campo>
+                    <div>
                     <div className={empaques.length ? 'grid grid-cols-2 sm:grid-cols-3 gap-4 items-end' : ''}>
                         <Casillas producto={producto} empaques={empaques} valores={datos.casillas} obligatoria
                             onCambio={(clave, valor) => cambiar({ casillas: { ...datos.casillas, [clave]: valor } })} />
+                    </div>
+                    {empaques.length > 0 && <p className="mt-1.5 text-sm text-stone-600">Escribe empaques, {enPlural(producto?.unidad || 'unidad')} o ambos: se suman.</p>}
                     </div>
                 </div>
 
@@ -128,7 +131,7 @@ export default function MovimientoForm({ onClose, initialData }) {
                     <dl aria-live="polite" className="-mt-1 px-3 py-2.5 rounded-lg bg-stone-100 text-sm space-y-1">
                         {total > 0 && (conteo.empaques || producto.empaques || producto.contenido) && (
                             <div className="flex flex-wrap justify-between gap-x-4">
-                                <dt className="text-stone-600">{conteo.empaques ? detalleConteo(total, conteo.empaques, producto.unidad) : enEmpaques(total, empaques, producto.unidad) || 'Total'}</dt>
+                                <dt className="text-stone-600">{desglose(total, conteo.empaques, producto) || 'Total'}</dt>
                                 <dd><b className="font-semibold">{comoCantidad(total)}</b>{producto.contenido && ` (${medidaTotal(total, producto)})`}</dd>
                             </div>
                         )}

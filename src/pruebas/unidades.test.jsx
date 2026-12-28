@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MovimientoForm from '../components/MovimientoForm';
+import MovimientosTable from '../components/movimientos/MovimientosTable';
 import ProductForm from '../components/productos/ProductForm';
 import Despacho from '../pages/Despacho';
 import { AuthContext } from '../context/AuthContext';
@@ -80,15 +81,15 @@ describe('registrar por empaques', () => {
         }));
     });
 
-    it('admite solo sueltas y rechaza todo vacío o en cero', async () => {
+    it('admite el total en unidades y rechaza todo vacío o en cero', async () => {
         const enviados = await abrir(null);
         await elegir('Leche');
         await guardar('Registrar');
         await escribir('Cajas × 24', '0');
         await guardar('Registrar');
         expect(enviados).toHaveLength(0);
-        await escribir('Bolsas sueltas', '30');
-        // Al escribir solo sueltas, enseña a cuántos empaques equivalen
+        await escribir('Bolsas', '30');
+        // Al escribirlo todo en unidades, enseña a cuántos empaques equivalen
         expect(screen.getByText('1 caja × 24 + 6 bolsas')).toBeInTheDocument();
         await guardar('Registrar');
         await waitFor(() => expect(enviados[0]).toMatchObject({ cantidad: 30, empaques: null }));
@@ -123,11 +124,33 @@ describe('registrar por empaques', () => {
         await userEvent.type(await screen.findByLabelText('Leche: Cajas × 24'), '4{Enter}');
         expect(screen.getByLabelText('Leche: Cajas × 12')).toHaveFocus();
         await escribir('Leche: Bolsas sueltas', '7');
-        expect(screen.getByText(/^Stock 100 bolsas/)).toHaveTextContent('Stock 100 bolsas · salen 103 · quedarán −3');
+        expect(screen.getByText(/^Stock 100 bolsas/)).toHaveTextContent('Stock 100 bolsas · quedarán −3');
+        expect(screen.getByText(/^Salen/)).toHaveTextContent('Salen 103 bolsas = 4 cajas × 24 + 7 bolsas · 51,5 kg');
         await guardar('Registrar despacho');
         expect(within(screen.getByRole('dialog')).getByRole('listitem')).toHaveTextContent('Leche4 cajas × 24 + 7 bolsas103 bolsas');
         await guardar('Registrar');
         await waitFor(() => expect(enviados[0].items).toEqual([{ producto_id: 1, cantidad: 103, empaques: [{ nombre: 'caja', unidades: 24, cantidad: 4 }] }]));
+    });
+
+    it('en el despacho calcula igual si se escribe todo en unidades', async () => {
+        sessionStorage.clear();
+        const enviados = await abrir('despacho');
+        await userEvent.selectOptions(await screen.findByLabelText('Ruta de destino'), 'Norte');
+        await escribir('Leche: Bolsas', '53');
+        expect(screen.getByText(/^Salen/)).toHaveTextContent('Salen 53 bolsas = 2 cajas × 24 + 5 bolsas · 26,5 kg');
+        await guardar('Registrar despacho');
+        expect(within(screen.getByRole('dialog')).getByRole('listitem')).toHaveTextContent('Leche2 cajas × 24 + 5 bolsas53 bolsas');
+        await guardar('Registrar');
+        // Se guarda tal como se escribió: el equivalente solo se muestra
+        await waitFor(() => expect(enviados[0].items).toEqual([{ producto_id: 1, cantidad: 53, empaques: null }]));
+    });
+
+    it('la lista muestra el equivalente también en lo registrado en unidades', () => {
+        const m = { fecha: '2026-01-05T15:00:00Z', tipo: 'entrada', periodo_id: 1 };
+        dibujar(<MovimientosTable movimientos={[{ ...m, id: 1, producto_id: 1, cantidad: 53 }, { ...m, id: 2, producto_id: 1, cantidad: 60, empaques: [{ nombre: 'caja', unidades: 12, cantidad: 5 }] }, { ...m, id: 3, producto_id: 2, cantidad: 53 }]}
+            onEdit={vi.fn()} getProdName={() => 'x'} getPeriodoName={() => ''} getProducto={(id) => (id === 1 ? LECHE : { id: 2 })} />);
+        const cantidades = screen.getAllByRole('row').slice(1).map((f) => f.querySelectorAll('td')[2].textContent);
+        expect(cantidades).toEqual(['532 cajas × 24+ 5 bolsas', '605 cajas × 12', '53']);
     });
 
     it('explica que los empaques se cuentan enteros, aunque el producto esté oculto por la búsqueda', () => {
@@ -139,9 +162,10 @@ describe('registrar por empaques', () => {
     });
 
     it('nombra las sueltas según la unidad', () => {
-        expect(etiquetaSueltas({ unidad: 'libra' }, true)).toBe('Libras sueltas');
-        expect(etiquetaSueltas({ unidad: 'paquete' }, true)).toBe('Paquetes sueltos');
-        expect(etiquetaSueltas({}, true)).toBe('Unidades sueltas');
+        expect(etiquetaSueltas({ unidad: 'libra' }, true, true)).toBe('Libras sueltas');
+        expect(etiquetaSueltas({ unidad: 'libra' }, true, false)).toBe('Libras');
+        expect(etiquetaSueltas({ unidad: 'paquete' }, true, true)).toBe('Paquetes sueltos');
+        expect(etiquetaSueltas({}, true, true)).toBe('Unidades sueltas');
         expect(etiquetaSueltas({ unidad: 'libra' }, false)).toBe('Cantidad (libras)');
         expect(etiquetaSueltas({}, false)).toBe('Cantidad');
     });
