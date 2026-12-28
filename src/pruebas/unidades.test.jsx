@@ -6,7 +6,7 @@ import MovimientosTable from '../components/movimientos/MovimientosTable';
 import ProductForm from '../components/productos/ProductForm';
 import Despacho from '../pages/Despacho';
 import { AuthContext } from '../context/AuthContext';
-import { enEmpaques, errorCasillas, etiquetaSueltas, leerDescripcion, medidaTotal, presentacion } from '../lib/unidades';
+import { enEmpaques, equivalencias, errorCasillas, etiquetaSueltas, leerDescripcion, medidaTotal, presentacion } from '../lib/unidades';
 import { dibujar, simularServidor } from './servidorFalso';
 
 const LECHE = { id: 1, nombre: 'Leche', categoria: 'grano', unidad: 'bolsa', contenido: 500, contenido_medida: 'g', empaques: [{ nombre: 'caja', unidades: 24 }, { nombre: 'caja', unidades: 12 }] };
@@ -125,6 +125,7 @@ describe('registrar por empaques', () => {
         expect(screen.getByLabelText('Leche: Cajas × 12')).toHaveFocus();
         await escribir('Leche: Bolsas sueltas', '7');
         expect(screen.getByText(/^Stock 100 bolsas/)).toHaveTextContent('Stock 100 bolsas · quedarán −3');
+        expect(screen.getByText('Faltan 3 bolsas · 1,5 kg')).toBeInTheDocument();
         expect(screen.getByText(/^Salen/)).toHaveTextContent('Salen 103 bolsas = 4 cajas × 24 + 7 bolsas · 51,5 kg');
         await guardar('Registrar despacho');
         expect(within(screen.getByRole('dialog')).getByRole('listitem')).toHaveTextContent('Leche4 cajas × 24 + 7 bolsas103 bolsas');
@@ -151,6 +152,18 @@ describe('registrar por empaques', () => {
             onEdit={vi.fn()} getProdName={() => 'x'} getPeriodoName={() => ''} getProducto={(id) => (id === 1 ? LECHE : { id: 2 })} />);
         const cantidades = screen.getAllByRole('row').slice(1).map((f) => f.querySelectorAll('td')[2].textContent);
         expect(cantidades).toEqual(['532 cajas × 24+ 5 bolsas', '605 cajas × 12', '53']);
+    });
+
+    it('en negativo dice cuánto hace falta según los empaques', () => {
+        expect(equivalencias(-53, LECHE)).toEqual(['Faltan 2 cajas × 24 + 5 bolsas', '26,5 kg']);
+        expect(equivalencias(-24, LECHE)).toEqual(['Falta 1 caja × 24', '12 kg']);
+        expect(equivalencias(-7, LECHE)).toEqual(['Faltan 7 bolsas', '3,5 kg']);
+        expect(equivalencias(53, LECHE)).toEqual(['2 cajas × 24 + 5 bolsas', '26,5 kg']);
+        expect(equivalencias(-7198, { empaques: [{ nombre: 'paquete', unidades: 100 }] })).toEqual(['Faltan 71 paquetes × 100 + 98']);
+        expect(equivalencias(-1500, { contenido: 400, contenido_medida: 'g' })).toEqual(['Faltan 600 kg']);
+        // Sin nada configurado basta el número; los restos de decimales no son un faltante
+        expect(equivalencias(-9, {})).toEqual([]);
+        expect(equivalencias(-0.00001, LECHE)).toEqual([]);
     });
 
     it('explica que los empaques se cuentan enteros, aunque el producto esté oculto por la búsqueda', () => {

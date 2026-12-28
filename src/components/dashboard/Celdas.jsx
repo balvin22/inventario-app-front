@@ -1,5 +1,5 @@
 import { formatearNumero } from '../../lib/formato';
-import { enEmpaques, medidaTotal, presentacion } from '../../lib/unidades';
+import { equivalencias, presentacion } from '../../lib/unidades';
 import { IconoCategoria } from '../ui/Categoria';
 
 export const COLUMNA_FIJA = 'sticky left-0 z-10 border-r border-stone-200';
@@ -24,11 +24,10 @@ export function EntradasSalidas({ entradas, salidas }) {
     );
 }
 
-/** Lo mismo dicho en empaques y en peso o volumen. */
+/** Lo mismo dicho en empaques y en peso o volumen; en negativo, lo que hace falta. */
 export function Equivalencia({ total, producto }) {
-    if (!(total > 0)) return null;
-    return [enEmpaques(total, producto.empaques, producto.unidad), medidaTotal(total, producto)].filter(Boolean)
-        .map((texto) => <span key={texto} className="block text-xs font-normal text-stone-600">{texto}</span>);
+    return equivalencias(total, producto)
+        .map((texto) => <span key={texto} className={`block text-xs font-normal whitespace-nowrap ${total < 0 ? 'text-red-700' : 'text-stone-600'}`}>{texto}</span>);
 }
 
 export function CeldaSaldo({ producto, valores, minimo }) {

@@ -7,7 +7,7 @@ import { useAccion, useDatos, usePeriodoReciente, usePeriodos, useProductosTodos
 import { useAuth } from '../context/AuthContext';
 import { CATEGORIAS } from '../lib/categorias';
 import { aFechaLocalInput, formatearNumero, plural } from '../lib/formato';
-import { claveSueltas, contar, desglose, errorCasillas, hayEscrito, medidaTotal, redondear, sumarCasillas } from '../lib/unidades';
+import { claveSueltas, contar, desglose, equivalencias, errorCasillas, hayEscrito, medidaTotal, redondear, sumarCasillas } from '../lib/unidades';
 import { useBorrador } from '../lib/useBorrador';
 import Casillas from '../components/movimientos/Casillas';
 import CamposDestino from '../components/movimientos/CamposDestino';
@@ -34,6 +34,9 @@ function FilaProducto({ producto, stock, casillas, onCasillas }) {
     const queda = redondear(stock - total);
     const escrito = hayEscrito(casillas);
     const falta = total > 0 && queda < -0.0001;
+    // Con lo escrito o, si no hay nada, con el stock actual
+    const final = total > 0 ? queda : stock;
+    const faltante = final < 0 ? equivalencias(final, producto).join(' · ') : '';
     const detalle = total > 0 ? [desglose(total, contados, producto), medidaTotal(total, producto)].filter(Boolean).join(' · ') : '';
 
     // Intro pasa a la casilla siguiente en lugar de enviar el despacho a medias
@@ -54,6 +57,7 @@ function FilaProducto({ producto, stock, casillas, onCasillas }) {
                     {falta && <AlertTriangle size={16} className="inline ml-1.5 -mt-0.5 text-amber-700" aria-label="Supera el stock" />}
                 </p>
                 {detalle && <p className="text-sm text-stone-600 tabular-nums">Salen <b className="font-semibold text-stone-900">{producto.unidad ? contar(total, producto.unidad) : formatearNumero(total)}</b> = {detalle}</p>}
+                {faltante && <p className={`text-sm tabular-nums ${falta ? 'text-amber-800' : 'text-red-700'}`}>{faltante}</p>}
             </div>
             <div className={`grid gap-2 ${empaques.length ? 'grid-cols-2 w-full sm:w-auto sm:grid-cols-[repeat(2,7.5rem)]' : 'w-28 sm:w-30'}`}>
                 <Casillas compacta producto={producto} empaques={empaques} valores={casillas} onKeyDown={alPulsar} onCambio={(clave, valor) => onCasillas({ ...casillas, [clave]: valor })} />
