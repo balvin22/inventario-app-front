@@ -6,27 +6,30 @@ Interfaz web del sistema de inventario: dashboard de existencias, registro de en
 
 ## ✨ Funcionalidades
 
+- **Inicio de sesión** con roles de administrador y operador: cada uno ve solo las acciones que puede hacer.
 - **Dashboard de inventario global** con búsqueda, filtros por categoría y periodo, y paginación.
 - **Detalle por periodo:** desglose por semanas y resumen de consumo por ruta.
 - **Productos:** tarjetas de estadísticas, tabla y formulario para crear y editar.
-- **Movimientos:** registro de entradas y salidas, con destino a una ruta o a un tercero.
-- **Configuración:** gestión de periodos, semanas y rutas.
+- **Movimientos:** registro de entradas y salidas, con destino a una ruta o a un tercero. Muestra quién registró cada uno y avisa si una salida supera el stock.
+- **Configuración:** gestión de periodos, semanas, rutas y usuarios (solo administradores).
 - **Reportes:** descarga del inventario en Excel y del acta de entrega en PDF.
 - Notificaciones con toasts, estados vacíos y diseño responsive.
 
 ## 🛠️ Stack
 
-React 19 · Vite 7 · Tailwind CSS 4 · React Router 7 · Axios · Lucide Icons · React Hot Toast · desplegado en Vercel
+React 19 · Vite 7 · Tailwind CSS 4 · React Router 7 · Axios · Lucide Icons · React Hot Toast · Vitest · desplegado en Vercel
 
 ## 🗂️ Estructura
 
 ```
 src/
-├── api/          # cliente Axios (URL de la API por variable de entorno)
+├── api/          # cliente Axios (URL de la API y token de sesión)
+├── context/      # sesión del usuario
 ├── hooks/        # lógica de datos: useProductos, useMovimientos, usePeriodos, useRutas...
 ├── components/   # dashboard, productos, movimientos, configuracion, ui
 ├── layouts/      # layout principal con navegación
-└── pages/        # Dashboard, Productos, Movimientos, Configuracion
+├── pages/        # Login, Dashboard, Productos, Movimientos, Configuracion
+└── pruebas/      # pruebas automáticas
 ```
 
 La lógica de consumo de la API vive en **custom hooks**, así que las páginas solo se encargan de mostrar los datos.
@@ -47,6 +50,17 @@ Por defecto apunta a `http://127.0.0.1:8000`. Para usar otra API, crea un archiv
 ```env
 VITE_API_URL=https://tu-api.onrender.com
 ```
+
+La API debe incluir la dirección de este frontend en su variable `CORS_ORIGINS`. Para entrar por primera vez, usa el administrador definido allí con `ADMIN_USUARIO` y `ADMIN_PASSWORD`.
+
+## 🧪 Pruebas
+
+```bash
+npm test
+npm run lint
+```
+
+No necesitan la API: simulan sus respuestas. GitHub Actions las ejecuta en cada pull request.
 
 ## 👤 Autor
 
