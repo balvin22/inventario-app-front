@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { CATEGORIAS } from '../lib/categorias';
 import { aFechaLocalInput, formatearNumero, nuevoEnvio, plural } from '../lib/formato';
 import { claveSueltas, contar, desglose, equivalencias, errorCasillas, hayEscrito, medidaTotal, redondear, sumarCasillas } from '../lib/unidades';
+import { elegibles } from '../lib/estados';
 import { useBorrador } from '../lib/useBorrador';
 import Casillas from '../components/movimientos/Casillas';
 import CamposDestino from '../components/movimientos/CamposDestino';
@@ -96,7 +97,7 @@ export default function Despacho() {
     const cambiar = (cambios) => setDatos((previos) => ({ ...previos, ...cambios }));
 
     const consulta = useProductosTodos();
-    const productos = consulta.data ?? [];
+    const productos = elegibles(consulta.data ?? []);
     const { data: stock } = useDatos('/productos/stock', undefined, { staleTime: 0 });
     const { data: periodos = [] } = usePeriodos();
     const periodoReciente = usePeriodoReciente();
@@ -171,7 +172,7 @@ export default function Despacho() {
                     <Campo etiqueta="Periodo">
                         <select name="periodo_id" required value={periodoId} onChange={(e) => cambiar({ periodo_id: e.target.value, semana_id: '' })} className="campo">
                             <option value="">Seleccionar…</option>
-                            {periodos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                            {elegibles(periodos).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                         </select>
                     </Campo>
                     {semanas.length > 0 && (

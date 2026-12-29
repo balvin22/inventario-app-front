@@ -5,6 +5,7 @@ import api from '../../api/axios';
 import { useAccion, useDatos, usePeriodoReciente, usePeriodos, useProductosTodos } from '../../api/consultas';
 import { MOTIVOS_AJUSTE } from '../../lib/ajustes';
 import { CATEGORIAS } from '../../lib/categorias';
+import { elegibles, nombreConEstado } from '../../lib/estados';
 import { formatearNumero, nuevoEnvio } from '../../lib/formato';
 import { desglose, errorCasillas, hayEscrito, redondear, sumarCasillas } from '../../lib/unidades';
 import BotonGuardar from '../ui/BotonGuardar';
@@ -71,7 +72,7 @@ export default function AjusteForm({ onClose }) {
                         <option value="">Seleccionar…</option>
                         {Object.entries(CATEGORIAS).map(([id, c]) => (
                             <optgroup key={id} label={c.nombre}>
-                                {productos.filter((p) => p.categoria === id).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                                {productos.filter((p) => p.categoria === id).map((p) => <option key={p.id} value={p.id}>{nombreConEstado(p)}</option>)}
                             </optgroup>
                         ))}
                     </select>
@@ -113,7 +114,7 @@ export default function AjusteForm({ onClose }) {
                     <Campo etiqueta="Periodo" className={falta ? '' : 'sm:col-span-2'}>
                         <select required value={periodoId} onChange={(e) => setPeriodo(e.target.value)} className="campo">
                             <option value="">Seleccionar…</option>
-                            {periodos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                            {elegibles(periodos).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                         </select>
                     </Campo>
                 </div>

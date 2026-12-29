@@ -132,19 +132,19 @@ describe('acciones según el rol', () => {
     it('el administrador ve todas las acciones', async () => {
         simularServidor(rutasBase(ADMIN));
         abrir('/movimientos');
-        expect(await screen.findByTitle('Eliminar')).toBeInTheDocument();
+        expect(await screen.findByTitle('Anular')).toBeInTheDocument();
         await userEvent.click(screen.getAllByText('Productos')[0]);
         expect(await screen.findByRole('button', { name: 'Nuevo producto' })).toBeInTheDocument();
         await userEvent.click(screen.getAllByText('Configuración')[0]);
         expect(await screen.findByRole('button', { name: 'Nuevo periodo' })).toBeInTheDocument();
     });
 
-    it('el operador registra y edita, pero no borra ni configura', async () => {
+    it('el operador registra y edita, pero no anula ni configura', async () => {
         simularServidor(rutasBase(OPERADOR));
         abrir('/movimientos');
         expect(await screen.findByTitle('Editar')).toBeInTheDocument();
         expect(screen.getByText('Registrar movimiento')).toBeInTheDocument();
-        expect(screen.queryByTitle('Eliminar')).not.toBeInTheDocument();
+        expect(screen.queryByTitle('Anular')).not.toBeInTheDocument();
         expect(screen.queryByText('Configuración')).not.toBeInTheDocument();
 
         await userEvent.click(screen.getAllByText('Productos')[0]);

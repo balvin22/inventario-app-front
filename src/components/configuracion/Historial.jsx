@@ -10,18 +10,24 @@ import Seccion from '../ui/Seccion';
 const CAMPOS = {
     movimiento: {
         tipo: 'Tipo', cantidad: 'Cantidad', empaques: 'Contado en', producto_id: 'Producto', fecha: 'Fecha', periodo_id: 'Periodo', semana_id: 'Semana',
-        destino_tipo: 'Destino', ruta_nombre: 'Ruta', nota_terceros: 'Tercero', ajuste: 'Ajuste por', contado: 'Se contaron',
+        destino_tipo: 'Destino', ruta_nombre: 'Ruta', nota_terceros: 'Tercero', ajuste: 'Ajuste por', contado: 'Se contaron', motivo_anulacion: 'Motivo',
     },
     producto: { nombre: 'Nombre', categoria: 'Categoría', descripcion: 'Descripción', unidad: 'Unidad', contenido: 'Contenido', contenido_medida: 'Medida', empaques: 'Empaques', stock_minimo: 'Stock mínimo' },
-    periodo: { nombre: 'Nombre', fecha_inicio: 'Primer día', fecha_fin: 'Último día', activo: 'Activo' },
+    periodo: { nombre: 'Nombre', fecha_inicio: 'Primer día', fecha_fin: 'Último día' },
     semana: { numero: 'Número', fecha_inicio: 'Primer día', fecha_fin: 'Último día' },
-    ruta: { nombre: 'Nombre', descripcion: 'Descripción', activa: 'Activa' },
+    ruta: { nombre: 'Nombre', descripcion: 'Descripción' },
 };
 
-function accionDe(c) {
-    // Eliminar una ruta solo la desactiva, para conservar sus movimientos
-    if (c.entidad === 'ruta' && c.despues && 'activa' in c.despues) return c.despues.activa ? 'Reactivó' : 'Eliminó';
-    return c.accion === 'eliminar' ? 'Eliminó' : 'Editó';
+const ACCIONES = {
+    editar: ['Editó', 'Ediciones'], anular: ['Anuló', 'Anulaciones'], restaurar: ['Restauró', 'Restauraciones'],
+    desactivar: ['Desactivó', 'Desactivaciones'], reactivar: ['Reactivó', 'Reactivaciones'], eliminar: ['Eliminó', 'Eliminaciones'],
+};
+const QUITAN = ['anular', 'desactivar', 'eliminar'];
+
+function accionDe({ accion, despues }) {
+    // Antes, desactivar una ruta se anotaba como una edición
+    if (accion === 'editar' && despues && 'activa' in despues) return despues.activa ? 'reactivar' : 'desactivar';
+    return accion;
 }
 
 function Detalle({ cambio, nombres }) {
@@ -45,7 +51,7 @@ function Detalle({ cambio, nombres }) {
                 <div key={campo} className="flex flex-wrap gap-x-1.5 min-w-0">
                     <dt className="text-stone-500">{etiqueta}:</dt>
                     <dd className="wrap-anywhere">
-                        {despues ? <><del className="text-stone-500"><span className="sr-only">antes </span>{texto(campo, antes[campo])}</del> → <ins className="font-medium no-underline"><span className="sr-only">ahora </span>{texto(campo, despues[campo])}</ins></> : texto(campo, antes[campo])}
+                        {despues && !(campo === 'motivo_anulacion' && despues[campo]) ? <><del className="text-stone-500"><span className="sr-only">antes </span>{texto(campo, antes[campo])}</del> → <ins className="font-medium no-underline"><span className="sr-only">ahora </span>{texto(campo, despues[campo])}</ins></> : texto(campo, (despues ?? antes)[campo])}
                     </dd>
                 </div>
             ))}
@@ -66,14 +72,13 @@ export default function Historial() {
     };
 
     return (
-        <Seccion titulo="Historial" detalle="Quién editó o eliminó cada registro y cómo estaba antes.">
+        <Seccion titulo="Historial" detalle="Quién cambió, anuló o desactivó cada registro y cómo estaba antes.">
             <select aria-label="Acción" value={filtros.accion} onChange={(e) => cambiar({ accion: e.target.value })} className="campo sm:w-56 mb-3">
                 <option value="">Todos los cambios</option>
-                <option value="editar">Solo ediciones</option>
-                <option value="eliminar">Solo eliminaciones</option>
+                {Object.entries(ACCIONES).map(([id, [, varias]]) => <option key={id} value={id}>{varias}</option>)}
             </select>
             <Panel consulta={consulta} vacio={cambios.length === 0} titulo="Todavía no hay cambios"
-                detalle="Aquí aparecerá cada edición y eliminación que se haga a partir de ahora."
+                detalle="Aquí aparecerá cada cambio que se haga a partir de ahora."
                 pie={<Paginacion page={pagina} totalPages={consulta.data?.total_pages ?? 0} setPage={irAPagina} loading={consulta.isFetching} />}>
                 <ul className="divide-y divide-stone-200">
                     {cambios.map((c) => {
@@ -81,7 +86,7 @@ export default function Historial() {
                         return (
                             <li key={c.id} className="px-4 py-3">
                                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                    <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${accion === 'Eliminó' ? 'bg-red-100 text-red-800' : 'bg-marca-100 text-marca-800'}`}>{accion}</span>
+                                    <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${QUITAN.includes(accion) ? 'bg-red-100 text-red-800' : 'bg-marca-100 text-marca-800'}`}>{ACCIONES[accion][0]}</span>
                                     <span className="font-medium wrap-anywhere">{c.titulo}</span>
                                     <span className="text-sm text-stone-600">{c.entidad}</span>
                                 </p>

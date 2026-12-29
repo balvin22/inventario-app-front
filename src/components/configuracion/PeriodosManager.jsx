@@ -3,8 +3,9 @@ import { ChevronDown, Plus } from 'lucide-react';
 import api from '../../api/axios';
 import { useAccion, usePeriodos, useSemanas } from '../../api/consultas';
 import { formatearFecha } from '../../lib/formato';
-import { CONSTANCIA } from '../../lib/avisos';
+import { CONSTANCIA, SE_PUEDE_DESHACER } from '../../lib/avisos';
 import Acciones from '../ui/Acciones';
+import Inactivo from '../ui/Inactivo';
 import Panel from '../ui/Panel';
 import Seccion from '../ui/Seccion';
 import { useConfirmar } from '../ui/ConfirmarContext';
@@ -53,10 +54,12 @@ export default function PeriodosManager() {
     const periodos = consulta.data ?? [];
     const [abierto, setAbierto] = useState(null);
     const [enEdicion, setEnEdicion] = useState(null);
-    const borrado = useAccion((p) => api.delete(`/periodos/${p.id}`), { exito: 'Periodo eliminado', error: 'No se pudo eliminar el periodo' });
-    const eliminar = async (p) => {
-        if (await confirmar({ titulo: 'Eliminar periodo', detalle: `Vas a eliminar «${p.nombre}».`, irreversible: true,
-            consecuencias: ['También se eliminan todas sus semanas.', 'No se puede deshacer: habría que crearlo otra vez.', 'Si tiene movimientos, el sistema no dejará eliminarlo.', CONSTANCIA], accion: 'Eliminar' })) borrado.mutate(p);
+    const cambio = useAccion((p) => api.post(`/periodos/${p.id}/${p.activo ? 'desactivar' : 'reactivar'}`), {
+        exito: (p) => (p.activo ? 'Periodo desactivado' : 'Periodo reactivado'), error: 'No se pudo cambiar el periodo',
+    });
+    const desactivar = async (p) => {
+        if (await confirmar({ titulo: 'Desactivar periodo', detalle: `Vas a desactivar «${p.nombre}».`,
+            consecuencias: ['No se podrá elegir en entradas, salidas, despachos ni ajustes.', 'Sus semanas, movimientos y saldos se conservan y se pueden consultar.', SE_PUEDE_DESHACER, CONSTANCIA], accion: 'Desactivar' })) cambio.mutate(p);
     };
 
     return (
@@ -68,9 +71,11 @@ export default function PeriodosManager() {
                             <div className="flex items-center gap-2 pr-3 hover:bg-stone-50">
                                 <button type="button" aria-expanded={abierto === p.id} onClick={() => setAbierto(abierto === p.id ? null : p.id)} className="flex-1 flex items-center gap-4 p-4 text-left">
                                     <ChevronDown size={20} aria-hidden="true" className={`shrink-0 text-stone-500 transition-transform ${abierto === p.id ? '' : '-rotate-90'}`} />
-                                    <span><span className="block font-medium">{p.nombre}</span><span className="text-sm text-stone-600">{rango(p)}</span></span>
+                                    <span><span className="block font-medium">{p.nombre}{!p.activo && <> <Inactivo /></>}</span><span className="text-sm text-stone-600">{rango(p)}</span></span>
                                 </button>
-                                <Acciones de={p.nombre} onEdit={() => setEnEdicion(p)} onDelete={() => eliminar(p)} />
+                                <Acciones de={p.nombre} onEdit={() => setEnEdicion(p)}
+                                    quitar={p.activo ? { texto: 'Desactivar', accion: () => desactivar(p) } : undefined}
+                                    recuperar={p.activo ? undefined : { texto: 'Reactivar', accion: () => cambio.mutate(p) }} />
                             </div>
                             {abierto === p.id && <Semanas periodo={p} />}
                         </li>

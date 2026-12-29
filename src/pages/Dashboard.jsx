@@ -12,6 +12,7 @@ import ActaDashboardModal from '../components/dashboard/ActaDashboardModal';
 import ResumenStock from '../components/dashboard/ResumenStock';
 import TablaGlobal from '../components/dashboard/TablaGlobal';
 import Buscador from '../components/ui/Buscador';
+import { nombreConEstado } from '../lib/estados';
 import Cabecera from '../components/ui/Cabecera';
 import Paginacion from '../components/ui/Paginacion';
 import Panel from '../components/ui/Panel';
@@ -63,7 +64,7 @@ export default function Dashboard() {
                 </select>
                 <select aria-label="Periodo" value={filtros.periodo} onChange={(e) => cambiar({ periodo: e.target.value, ...(filtros.estado === 'bajo' && { estado: '' }) })} className="campo">
                     <option value="">Periodo: todos</option>
-                    {periodos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                    {periodos.map((p) => <option key={p.id} value={p.id}>{nombreConEstado(p)}</option>)}
                 </select>
                 {hayFiltros && <button type="button" onClick={limpiar} className="btn btn-claro col-span-2 lg:col-span-1"><X size={16} aria-hidden="true" /> Limpiar</button>}
             </div>

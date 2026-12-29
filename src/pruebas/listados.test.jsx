@@ -71,23 +71,31 @@ describe('listado de productos', () => {
         expect(await screen.findByText('Producto 1')).toBeInTheDocument();
     });
 
-    it('pide confirmación antes de eliminar', async () => {
-        const peticiones = productos({ 'GET /productos/': lista(1), 'DELETE /productos/1': {} });
-        const borrados = () => peticiones.filter((p) => p.clave === 'DELETE /productos/1').length;
-        await userEvent.click(await screen.findByTitle('Eliminar'));
-        await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-        await userEvent.click(screen.getByTitle('Eliminar'));
+    it('pide confirmación antes de desactivar y avisa si quedan existencias', async () => {
+        const uno = { ...lista(1), data: lista(1).data.map((p) => ({ ...p, activo: true })) };
+        const peticiones = productos({ 'GET /productos/': uno, 'GET /productos/1/stock': { stock_actual: 500 }, 'POST /productos/1/desactivar': {} });
+        const cambios = () => peticiones.filter((p) => p.clave === 'POST /productos/1/desactivar').length;
+        await userEvent.click(await screen.findByTitle('Desactivar'));
+        await userEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+        await userEvent.click(screen.getByTitle('Desactivar'));
+        await screen.findByRole('dialog');
         await userEvent.keyboard('{Escape}');
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-        expect(borrados()).toBe(0);
+        expect(cambios()).toBe(0);
 
-        await userEvent.click(screen.getByTitle('Eliminar'));
-        expect(screen.getByRole('dialog')).toHaveTextContent('Si tiene movimientos, el sistema no dejará eliminarlo');
-        // Hay que confirmar que se leyó, y eso no se recuerda para la próxima vez
-        expect(screen.getByRole('button', { name: 'Eliminar' })).toBeDisabled();
-        await userEvent.click(screen.getByLabelText('Entiendo lo que va a pasar'));
-        await userEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
-        await waitFor(() => expect(borrados()).toBe(1));
+        await userEvent.click(screen.getByTitle('Desactivar'));
+        expect(await screen.findByRole('dialog')).toHaveTextContent('Tiene 500 en existencias: seguirá en Stock');
+        await userEvent.click(screen.getByRole('button', { name: 'Desactivar' }));
+        await waitFor(() => expect(cambios()).toBe(1));
+    });
+
+    it('los inactivos tienen su pestaña y se reactivan', async () => {
+        const inactivo = { ...lista(1), data: lista(1).data.map((p) => ({ ...p, activo: false })) };
+        const peticiones = productos({ 'GET /productos/': inactivo, 'GET /productos/stats': { all: 0, inactivos: 1 }, 'POST /productos/1/reactivar': {} });
+        await userEvent.click(await screen.findByRole('button', { name: 'Inactivos 1' }));
+        await waitFor(() => expect(peticiones.some((p) => p.clave === 'GET /productos/' && p.params.activo === false && !p.params.categoria)).toBe(true));
+        await userEvent.click(await screen.findByTitle('Reactivar'));
+        await waitFor(() => expect(peticiones.some((p) => p.clave === 'POST /productos/1/reactivar')).toBe(true));
     });
 });
 

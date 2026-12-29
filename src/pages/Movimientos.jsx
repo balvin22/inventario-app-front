@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { useAccion, usePagina, usePeriodos, useProductosTodos } from '../api/consultas';
 import { useAuth } from '../context/AuthContext';
-import { CONSTANCIA } from '../lib/avisos';
+import { CONSTANCIA, SE_PUEDE_DESHACER } from '../lib/avisos';
 import { formatearNumero, plural } from '../lib/formato';
 import { puedeEditarMovimiento } from '../lib/roles';
 import { redondear } from '../lib/unidades';
@@ -23,7 +23,7 @@ const TERCEROS = '__tercero__';
 export default function Movimientos() {
     const { usuario, puedeGestionar, puedeRegistrar } = useAuth();
     const confirmar = useConfirmar();
-    const { filtros, pagina, cambiar, irAPagina, limpiar, hayFiltros } = useFiltros(['tipo', 'buscar', 'periodo', 'semana', 'destino']);
+    const { filtros, pagina, cambiar, irAPagina, limpiar, hayFiltros } = useFiltros(['tipo', 'buscar', 'periodo', 'semana', 'destino', 'estado']);
     const [enEdicion, setEnEdicion] = useState(null); // {} al crear, el movimiento al editar
     const [ajustando, setAjustando] = useState(false);
 
@@ -38,6 +38,7 @@ export default function Movimientos() {
         search: filtros.buscar || undefined,
         tipo: filtros.tipo === 'ajuste' ? undefined : filtros.tipo || undefined,
         ajuste: filtros.tipo ? filtros.tipo === 'ajuste' : undefined,
+        anulado: filtros.estado ? filtros.estado === 'anulado' : undefined,
         periodo_id: filtros.periodo || undefined,
         semana_id: filtros.semana || undefined,
         destino_tipo: filtros.destino === TERCEROS ? 'tercero' : undefined,
@@ -45,21 +46,29 @@ export default function Movimientos() {
     });
     const movimientos = consulta.data?.data ?? [];
 
-    const borrado = useAccion((m) => api.delete(`/movimientos/${m.id}`), { exito: 'Movimiento eliminado', error: 'No se pudo eliminar el movimiento' });
-    const eliminar = async (m) => {
+    const anulacion = useAccion(({ id, motivo }) => api.post(`/movimientos/${id}/anular`, { motivo }), { exito: 'Movimiento anulado', error: 'No se pudo anular el movimiento' });
+    const restauracion = useAccion((m) => api.post(`/movimientos/${m.id}/restaurar`), { exito: 'Movimiento restaurado', error: 'No se pudo restaurar el movimiento' });
+    const cambiarEstado = async (m) => {
+        const restaurar = Boolean(m.anulado_en);
         const producto = nombreProducto(m.producto_id);
         // Se muestra cómo quedarían las existencias; si no se pueden consultar, se avisa igual
         const antes = await api.get(`/productos/${m.producto_id}/stock`).then((res) => res.data.stock_actual).catch(() => null);
-        const despues = antes === null ? null : redondear(antes + (m.tipo === 'entrada' ? -m.cantidad : m.cantidad));
+        const despues = antes === null ? null : redondear(antes + ((m.tipo === 'entrada') === restaurar ? m.cantidad : -m.cantidad));
         const consecuencias = [
             antes === null ? `Cambiarán las existencias de «${producto}».`
                 : `Las existencias de «${producto}» pasarán de ${formatearNumero(antes)} a ${formatearNumero(despues)}${despues < 0 ? ': quedarán en negativo' : ''}.`,
             'Cambiarán también los saldos del periodo, el Excel y el acta.',
-            'No se puede deshacer: habría que registrarlo otra vez.',
+            restaurar ? 'Volverá a contar como antes de anularlo.' : 'Seguirá en la lista, tachado y con el motivo.',
+            ...(restaurar ? [] : [SE_PUEDE_DESHACER]),
             CONSTANCIA,
         ];
-        const detalle = `Vas a eliminar ${m.ajuste ? 'el ajuste' : `la ${m.tipo}`} de ${formatearNumero(m.cantidad)} de «${producto}».`;
-        if (await confirmar({ titulo: 'Eliminar movimiento', detalle, consecuencias, irreversible: true, accion: 'Eliminar' })) borrado.mutate(m);
+        const detalle = `Vas a ${restaurar ? 'restaurar' : 'anular'} ${m.ajuste ? 'el ajuste' : `la ${m.tipo}`} de ${formatearNumero(m.cantidad)} de «${producto}».`;
+        if (restaurar) {
+            if (await confirmar({ titulo: 'Restaurar movimiento', detalle, consecuencias, positiva: true, accion: 'Restaurar' })) restauracion.mutate(m);
+            return;
+        }
+        const motivo = await confirmar({ titulo: 'Anular movimiento', detalle, consecuencias, pideMotivo: true, accion: 'Anular' });
+        if (motivo) anulacion.mutate({ id: m.id, motivo });
     };
 
     return (
@@ -77,7 +86,7 @@ export default function Movimientos() {
                 detalle={hayFiltros ? 'Prueba con otros filtros.' : 'Registra la primera entrada o salida.'}
                 accion={hayFiltros && <button type="button" onClick={limpiar} className="btn btn-claro">Quitar filtros</button>}
                 pie={<Paginacion page={pagina} totalPages={consulta.data?.total_pages ?? 0} setPage={irAPagina} loading={consulta.isFetching} />}>
-                <MovimientosTable movimientos={movimientos} onEdit={setEnEdicion} puedeEditar={(m) => puedeEditarMovimiento(m, usuario)} onDelete={puedeGestionar ? eliminar : undefined}
+                <MovimientosTable movimientos={movimientos} onEdit={setEnEdicion} puedeEditar={(m) => puedeEditarMovimiento(m, usuario)} onEstado={puedeGestionar ? cambiarEstado : undefined}
                     getProdName={nombreProducto} getProducto={(id) => productos.find((p) => p.id === id)} getPeriodoName={nombrePeriodo} />
             </Panel>
 

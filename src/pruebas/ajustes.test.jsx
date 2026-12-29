@@ -102,7 +102,7 @@ describe('lista de movimientos', () => {
         expect(fila).toHaveTextContent('Se contaron 16');
         expect(fila).toHaveTextContent('−4');
         expect(screen.queryByRole('button', { name: /^Editar/ })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /^Eliminar/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Anular/ })).toBeInTheDocument();
         const { params } = peticiones.find((p) => p.clave === 'GET /movimientos/');
         expect(params.ajuste).toBe(true);
         expect(params.tipo).toBeUndefined();

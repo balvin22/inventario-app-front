@@ -1,6 +1,7 @@
 import { QueryClient, keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import api from './axios';
+import { estaActivo } from '../lib/estados';
 import { mensajeError } from '../lib/formato';
 
 export const crearCliente = () => new QueryClient({
@@ -26,12 +27,16 @@ export const usePagina = (url, params) => useDatos(url, params, { placeholderDat
 export const useProductosTodos = () => useDatos('/productos/', { limit: 2000 }, { select: (res) => res.data });
 export const usePeriodos = () => useDatos('/periodos/');
 export const useRutas = () => useDatos('/rutas/');
+/** También las desactivadas: para configurarlas y para filtrar movimientos antiguos. */
+export const useRutasTodas = () => useDatos('/rutas/', { todas: true });
 export const useSemanas = (periodoId) => useDatos(`/periodos/${periodoId}/semanas`, undefined, { enabled: Boolean(periodoId) });
 
 /** Periodo del movimiento más reciente: casi siempre es también el del siguiente. */
 export function usePeriodoReciente() {
-    const { data } = useDatos('/movimientos/', { page: 1, limit: 1 });
-    return data?.data[0]?.periodo_id ?? '';
+    const { data } = useDatos('/movimientos/', { page: 1, limit: 1, anulado: false });
+    const { data: periodos = [] } = usePeriodos();
+    const reciente = data?.data[0]?.periodo_id;
+    return periodos.some((p) => p.id === reciente && !estaActivo(p)) ? '' : reciente ?? '';
 }
 
 /** Ejecuta un cambio, avisa del resultado y actualiza lo que esté en pantalla. */

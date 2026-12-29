@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { useAccion, useDatos, usePeriodoReciente, usePeriodos, useProductosTodos, useSemanas } from '../api/consultas';
 import { CATEGORIAS } from '../lib/categorias';
+import { elegibles, nombreConEstado } from '../lib/estados';
 import { aFechaLocalInput, formatearFecha, formatearNumero, plural, nuevoEnvio } from '../lib/formato';
 import { casillasDe, claveEmpaque, contar, desglose, equivalencias, errorCasillas, enPlural, medidaTotal, sumarCasillas } from '../lib/unidades';
 import Casillas from './movimientos/Casillas';
@@ -70,7 +71,7 @@ export default function MovimientoForm({ onClose, initialData }) {
     const superaStock = esSalida && total > 0 && total > disponible;
 
     // El grano suele entrar una vez por periodo: si ya hay entradas, se avisa por si es la misma
-    const { data: previas } = useDatos('/movimientos/', { producto_id: datos.producto_id, periodo_id: periodoId, tipo: 'entrada', ajuste: false, limit: 1 },
+    const { data: previas } = useDatos('/movimientos/', { producto_id: datos.producto_id, periodo_id: periodoId, tipo: 'entrada', ajuste: false, anulado: false, limit: 1 },
         { enabled: Boolean(!initialData && !esSalida && categoria === 'grano' && periodoId), staleTime: 0 });
     const ultima = previas?.data[0];
 
@@ -125,7 +126,7 @@ export default function MovimientoForm({ onClose, initialData }) {
                             <option value="">{cargandoProductos ? 'Cargando…' : 'Seleccionar…'}</option>
                             {Object.entries(CATEGORIAS).map(([id, c]) => (
                                 <optgroup key={id} label={c.nombre}>
-                                    {productos.filter((p) => p.categoria === id).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                                    {elegibles(productos, initialData?.producto_id).filter((p) => p.categoria === id).map((p) => <option key={p.id} value={p.id}>{nombreConEstado(p)}</option>)}
                                 </optgroup>
                             ))}
                         </select>
@@ -180,7 +181,7 @@ export default function MovimientoForm({ onClose, initialData }) {
                         {/* La semana elegida pertenece al periodo anterior */}
                         <select name="periodo_id" required value={periodoId} onChange={(e) => cambiar({ periodo_id: e.target.value, semana_id: '' })} className="campo">
                             <option value="">Seleccionar…</option>
-                            {periodos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                            {elegibles(periodos, initialData?.periodo_id).map((p) => <option key={p.id} value={p.id}>{nombreConEstado(p)}</option>)}
                         </select>
                     </Campo>
                     {usaSemana && (
