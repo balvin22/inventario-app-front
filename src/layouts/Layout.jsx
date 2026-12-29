@@ -3,6 +3,7 @@ import { Outlet, NavLink, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Package, ArrowLeftRight, Settings, LogOut, KeyRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import CambiarPassword from '../components/CambiarPassword';
+import { nombreRol } from '../lib/roles';
 import Logo from '../components/ui/Logo';
 import LimiteError from '../components/ui/LimiteError';
 
@@ -10,11 +11,11 @@ const SECCIONES = [
     { to: '/', icono: LayoutDashboard, texto: 'Stock' },
     { to: '/productos', icono: Package, texto: 'Productos' },
     { to: '/movimientos', icono: ArrowLeftRight, texto: 'Movimientos' },
-    { to: '/configuracion', icono: Settings, texto: 'Configuración', soloAdmin: true },
+    { to: '/configuracion', icono: Settings, texto: 'Configuración', gestion: true },
 ];
 
 function Usuario({ compacto }) {
-    const { usuario, esAdmin, cerrarSesion } = useAuth();
+    const { usuario, cerrarSesion } = useAuth();
     const [cambiando, setCambiando] = useState(false);
     return (
         <div className="flex items-center min-w-0">
@@ -25,7 +26,7 @@ function Usuario({ compacto }) {
                     </span>
                     <span className="flex-1 min-w-0">
                         <span className="line-clamp-2 wrap-anywhere text-sm leading-tight font-medium">{usuario.nombre}</span>
-                        <span className="block text-xs text-marca-200">{esAdmin ? 'Administrador' : 'Operador'}</span>
+                        <span className="block text-xs text-marca-200">{nombreRol(usuario.rol)}</span>
                     </span>
                 </>
             )}
@@ -41,9 +42,9 @@ function Usuario({ compacto }) {
 }
 
 export default function Layout() {
-    const { esAdmin } = useAuth();
+    const { puedeGestionar } = useAuth();
     const { pathname } = useLocation();
-    const secciones = SECCIONES.filter((s) => esAdmin || !s.soloAdmin);
+    const secciones = SECCIONES.filter((s) => puedeGestionar || !s.gestion);
 
     useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 

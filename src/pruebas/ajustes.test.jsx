@@ -5,6 +5,7 @@ import AjusteForm from '../components/movimientos/AjusteForm';
 import MovimientoForm from '../components/MovimientoForm';
 import Movimientos from '../pages/Movimientos';
 import { AuthContext } from '../context/AuthContext';
+import { permisosDe } from '../lib/roles';
 import { dibujar, fallo, simularServidor } from './servidorFalso';
 
 const RUTAS = {
@@ -89,26 +90,26 @@ describe('ajuste por conteo', () => {
 
 describe('lista de movimientos', () => {
     const ajuste = { id: 9, fecha: '2026-01-05T15:00:00Z', producto_id: 2, periodo_id: 1, tipo: 'salida', cantidad: 4, ajuste: 'dano', contado: 16 };
-    const abrirLista = (esAdmin, ruta) => {
+    const abrirLista = (rol, ruta) => {
         const peticiones = simularServidor({ ...RUTAS, 'GET /movimientos/': { data: [ajuste], total: 1, total_pages: 1 } });
-        dibujar(<AuthContext.Provider value={{ esAdmin }}><Movimientos /></AuthContext.Provider>, ruta);
+        dibujar(<AuthContext.Provider value={{ usuario: { id: 2, rol }, ...permisosDe({ rol }) }}><Movimientos /></AuthContext.Provider>, ruta);
         return peticiones;
     };
 
     it('muestra el ajuste con su motivo, sin opción de editarlo', async () => {
-        const peticiones = abrirLista(true, '/?tipo=ajuste');
+        const peticiones = abrirLista('jefe', '/?tipo=ajuste');
         const fila = (await screen.findByText('Producto dañado')).closest('tr');
         expect(fila).toHaveTextContent('Se contaron 16');
         expect(fila).toHaveTextContent('−4');
         expect(screen.queryByRole('button', { name: /^Editar/ })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /^Eliminar/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Anular/ })).toBeInTheDocument();
         const { params } = peticiones.find((p) => p.clave === 'GET /movimientos/');
         expect(params.ajuste).toBe(true);
         expect(params.tipo).toBeUndefined();
     });
 
     it('el operador no puede ajustar', async () => {
-        abrirLista(false, '/');
+        abrirLista('operador', '/');
         await screen.findByText('Producto dañado');
         expect(screen.queryByRole('button', { name: 'Ajustar por conteo' })).not.toBeInTheDocument();
     });

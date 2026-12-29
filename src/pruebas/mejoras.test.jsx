@@ -28,16 +28,18 @@ describe('historial', () => {
         expect(fila).toHaveTextContent('Ana Díaz');
     });
 
-    it('de un borrado muestra cómo era, y una ruta desactivada cuenta como eliminada', async () => {
+    it('de un borrado muestra cómo era, y una anulación enseña su motivo', async () => {
         abrir([
             { ...base, id: 2, accion: 'eliminar', entidad: 'movimiento', titulo: 'Arroz', antes: { cantidad: 5, tipo: 'salida', ruta_nombre: 'Norte', nota_terceros: null }, despues: null },
             { ...base, id: 1, accion: 'editar', entidad: 'ruta', titulo: 'Sur', antes: { activa: true }, despues: { activa: false } },
+            { ...base, id: 3, accion: 'anular', entidad: 'movimiento', titulo: 'Sal', antes: { motivo_anulacion: null }, despues: { motivo_anulacion: 'Repetido' } },
         ]);
-        const [movimiento, ruta] = await screen.findAllByRole('listitem');
+        const [movimiento, ruta, anulado] = await screen.findAllByRole('listitem');
         expect(movimiento).toHaveTextContent('Eliminó');
         expect(movimiento).toHaveTextContent('Ruta:Norte');
         expect(movimiento).not.toHaveTextContent('Tercero');
-        expect(ruta).toHaveTextContent('EliminóSur');
+        expect(ruta).toHaveTextContent('DesactivóSur');
+        expect(anulado).toHaveTextContent('Motivo:Repetido');
     });
 });
 

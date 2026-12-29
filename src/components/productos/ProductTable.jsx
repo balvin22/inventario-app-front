@@ -2,9 +2,9 @@ import { contar, presentacion } from '../../lib/unidades';
 import Acciones from '../ui/Acciones';
 import { EtiquetaCategoria } from '../ui/Categoria';
 
-export default function ProductTable({ productos, onEdit, onDelete }) {
+export default function ProductTable({ productos, onEdit, onEstado }) {
     // Sin permisos de edición no se muestra la columna de acciones
-    const conAcciones = Boolean(onEdit && onDelete);
+    const conAcciones = Boolean(onEdit && onEstado);
 
     return (
         <table className="w-full">
@@ -30,7 +30,9 @@ export default function ProductTable({ productos, onEdit, onDelete }) {
                         </th>
                         <td className="td hidden sm:table-cell"><EtiquetaCategoria id={p.categoria} /></td>
                         <td className="td hidden md:table-cell text-stone-600">{p.descripcion || <span className="text-stone-400">Sin descripción</span>}</td>
-                        {conAcciones && <td className="td text-right"><Acciones de={p.nombre} onEdit={() => onEdit(p)} onDelete={() => onDelete(p)} /></td>}
+                        {conAcciones && <td className="td text-right"><Acciones de={p.nombre} onEdit={() => onEdit(p)} 
+                            quitar={p.activo ? { texto: 'Desactivar', accion: () => onEstado(p) } : undefined}
+                            recuperar={p.activo ? undefined : { texto: 'Reactivar', accion: () => onEstado(p) }} /></td>}
                     </tr>
                 ))}
             </tbody>

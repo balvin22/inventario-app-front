@@ -9,6 +9,7 @@ const ADMIN = { id: 1, usuario: 'admin', nombre: 'Administradora', rol: 'admin',
 const OPERADOR = { id: 2, usuario: 'ana', nombre: 'Ana Díaz', rol: 'operador', activo: true };
 const PRODUCTO = { id: 1, nombre: 'Arroz', categoria: 'grano', descripcion: '' };
 const MOVIMIENTO = {
+    usuario_id: 2, registrado_en: new Date().toISOString(),
     id: 1, fecha: '2026-01-05T15:00:00Z', producto_id: 1, periodo_id: 1, cantidad: 4, tipo: 'entrada',
     semana_id: null, usuario_nombre: 'Ana Díaz',
 };
@@ -131,19 +132,19 @@ describe('acciones según el rol', () => {
     it('el administrador ve todas las acciones', async () => {
         simularServidor(rutasBase(ADMIN));
         abrir('/movimientos');
-        expect(await screen.findByTitle('Eliminar')).toBeInTheDocument();
+        expect(await screen.findByTitle('Anular')).toBeInTheDocument();
         await userEvent.click(screen.getAllByText('Productos')[0]);
         expect(await screen.findByRole('button', { name: 'Nuevo producto' })).toBeInTheDocument();
         await userEvent.click(screen.getAllByText('Configuración')[0]);
         expect(await screen.findByRole('button', { name: 'Nuevo periodo' })).toBeInTheDocument();
     });
 
-    it('el operador registra y edita, pero no borra ni configura', async () => {
+    it('el operador registra y edita, pero no anula ni configura', async () => {
         simularServidor(rutasBase(OPERADOR));
         abrir('/movimientos');
         expect(await screen.findByTitle('Editar')).toBeInTheDocument();
         expect(screen.getByText('Registrar movimiento')).toBeInTheDocument();
-        expect(screen.queryByTitle('Eliminar')).not.toBeInTheDocument();
+        expect(screen.queryByTitle('Anular')).not.toBeInTheDocument();
         expect(screen.queryByText('Configuración')).not.toBeInTheDocument();
 
         await userEvent.click(screen.getAllByText('Productos')[0]);

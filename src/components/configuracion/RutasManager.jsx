@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import api from '../../api/axios';
-import { useAccion, useRutas } from '../../api/consultas';
+import { useAccion, useRutasTodas } from '../../api/consultas';
+import { CONSTANCIA, SE_PUEDE_DESHACER } from '../../lib/avisos';
 import Acciones from '../ui/Acciones';
 import BotonGuardar from '../ui/BotonGuardar';
 import Campo from '../ui/Campo';
+import Inactivo from '../ui/Inactivo';
 import Modal from '../ui/Modal';
 import Panel from '../ui/Panel';
 import Seccion from '../ui/Seccion';
@@ -30,12 +32,14 @@ function RutaForm({ ruta, onClose }) {
 
 export default function RutasManager() {
     const confirmar = useConfirmar();
-    const consulta = useRutas();
+    const consulta = useRutasTodas();
     const rutas = consulta.data ?? [];
     const [enEdicion, setEnEdicion] = useState(null);
-    const borrado = useAccion((r) => api.delete(`/rutas/${r.id}`), { exito: 'Ruta eliminada', error: 'No se pudo eliminar la ruta' });
-    const eliminar = async (r) => {
-        if (await confirmar({ titulo: 'Eliminar ruta', detalle: `«${r.nombre}» dejará de aparecer como destino. Sus movimientos se conservan.`, accion: 'Eliminar' })) borrado.mutate(r);
+    const cambio = useAccion((r) => api.post(`/rutas/${r.id}/${r.activa ? 'desactivar' : 'reactivar'}`), {
+        exito: (r) => (r.activa ? 'Ruta desactivada' : 'Ruta reactivada'), error: 'No se pudo cambiar la ruta',
+    });
+    const desactivar = async (r) => {
+        if (await confirmar({ titulo: 'Desactivar ruta', detalle: `Vas a desactivar «${r.nombre}».`, consecuencias: ['Dejará de aparecer como destino en salidas y despachos.', 'Sus movimientos se conservan, también en los reportes.', SE_PUEDE_DESHACER, CONSTANCIA], accion: 'Desactivar' })) cambio.mutate(r);
     };
 
     return (
@@ -44,8 +48,10 @@ export default function RutasManager() {
                 <ul className="divide-y divide-stone-200">
                     {rutas.map((r) => (
                         <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-stone-50">
-                            <span className="min-w-0"><span className="block font-medium">{r.nombre}</span>{r.descripcion && <span className="text-sm text-stone-600">{r.descripcion}</span>}</span>
-                            <Acciones de={r.nombre} onEdit={() => setEnEdicion(r)} onDelete={() => eliminar(r)} />
+                            <span className="min-w-0"><span className="block font-medium">{r.nombre}{!r.activa && <> <Inactivo>Inactiva</Inactivo></>}</span>{r.descripcion && <span className="text-sm text-stone-600">{r.descripcion}</span>}</span>
+                            <Acciones de={r.nombre} onEdit={r.activa ? () => setEnEdicion(r) : undefined}
+                                quitar={r.activa ? { texto: 'Desactivar', accion: () => desactivar(r) } : undefined}
+                                recuperar={r.activa ? undefined : { texto: 'Reactivar', accion: () => cambio.mutate(r) }} />
                         </li>
                     ))}
                 </ul>

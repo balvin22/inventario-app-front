@@ -7,6 +7,7 @@ import ResumenRutas from '../components/dashboard/ResumenRutas';
 import TablaSemanas from '../components/dashboard/TablaSemanas';
 import Cabecera from '../components/ui/Cabecera';
 import Paginacion from '../components/ui/Paginacion';
+import { nombreConEstado } from '../lib/estados';
 import Panel from '../components/ui/Panel';
 
 export default function Periodo() {
@@ -27,7 +28,7 @@ export default function Periodo() {
                 <Cabecera titulo={periodo?.nombre ?? 'Periodo'} detalle={periodo ? `Del ${formatearFecha(periodo.fecha_inicio)} al ${formatearFecha(periodo.fecha_fin)}` : 'Detalle del periodo'}>
                     <select aria-label="Cambiar de periodo" value={id} onChange={(e) => navegar(`/periodos/${e.target.value}`)} className="campo sm:w-56">
                         {!periodo && <option value={id}>Elige un periodo</option>}
-                        {periodos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                        {periodos.map((p) => <option key={p.id} value={p.id}>{nombreConEstado(p)}</option>)}
                     </select>
                 </Cabecera>
             </div>

@@ -8,7 +8,7 @@ const DESTINOS = [{ valor: 'ruta', texto: 'Ruta', icono: Truck }, { valor: 'terc
 /** Destino de una salida. datos: { destino_tipo, ruta_nombre, nota_terceros } */
 export default function CamposDestino({ datos, cambiar }) {
     const { data: rutas = [] } = useRutas();
-    // La ruta de un movimiento antiguo puede haberse eliminado del catálogo
+    // La ruta de un movimiento antiguo puede estar desactivada
     const nombres = rutas.map((r) => r.nombre);
     if (datos.ruta_nombre && !nombres.includes(datos.ruta_nombre)) nombres.push(datos.ruta_nombre);
 

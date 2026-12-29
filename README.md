@@ -7,16 +7,17 @@ Interfaz web del sistema de inventario: dashboard de existencias, registro de en
 ## ✨ Funcionalidades
 
 - **Despacho:** salida de varios productos a una misma ruta en una sola pantalla, con el stock a la vista.
-- **Ajuste por conteo:** se escribe lo que hay en bodega y se registra la diferencia, con su motivo (solo administradores).
-- **Historial:** quién editó o eliminó cada registro y cómo estaba antes (solo administradores).
+- **Ajuste por conteo:** se escribe lo que hay en bodega y se registra la diferencia, con su motivo (administrador y jefe de bodega).
+- **Historial:** quién cambió, anuló o desactivó cada registro y cómo estaba antes (administrador y jefe de bodega).
+- **Nada se pierde:** los movimientos se anulan con un motivo y se pueden restaurar; productos, periodos y rutas se desactivan y se reactivan (administrador y jefe de bodega).
 - **Presentación de cada producto:** unidad, contenido (500 g) y empaques (caja × 24, × 12…). Se puede registrar por empaques y la aplicación calcula el total.
 - **Aviso de stock mínimo** opcional por producto.
-- **Inicio de sesión** con roles de administrador y operador: cada uno ve solo las acciones que puede hacer.
+- **Inicio de sesión** con cuatro roles (administrador, jefe de bodega, operador y consulta): cada uno ve solo las acciones que puede hacer.
 - **Dashboard de inventario global** con búsqueda, filtros por categoría y periodo, y paginación.
 - **Detalle por periodo:** desglose por semanas y resumen de consumo por ruta.
 - **Productos:** tarjetas de estadísticas, tabla y formulario para crear y editar.
 - **Movimientos:** registro de entradas y salidas, con destino a una ruta o a un tercero. Muestra quién registró cada uno y avisa si una salida supera el stock.
-- **Configuración:** gestión de periodos, semanas, rutas y usuarios (solo administradores).
+- **Configuración:** gestión de periodos, semanas, rutas y usuarios (los usuarios, solo el administrador).
 - **Reportes:** descarga del inventario en Excel y del acta de entrega en PDF.
 - Notificaciones con toasts, estados vacíos y diseño responsive.
 

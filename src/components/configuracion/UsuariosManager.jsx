@@ -3,6 +3,7 @@ import { UserCheck, UserX } from 'lucide-react';
 import api from '../../api/axios';
 import { useAccion, useDatos } from '../../api/consultas';
 import { useAuth } from '../../context/AuthContext';
+import { ROLES, nombreRol } from '../../lib/roles';
 import Acciones from '../ui/Acciones';
 import BotonGuardar from '../ui/BotonGuardar';
 import Campo from '../ui/Campo';
@@ -32,10 +33,10 @@ function UsuarioForm({ cuenta, esPropia, onClose }) {
                 </Campo>
                 <Campo etiqueta="Rol">
                     <select name="rol" disabled={esPropia} value={datos.rol} onChange={cambiar} className="campo">
-                        <option value="operador">Operador: registra y edita movimientos</option>
-                        <option value="admin">Administrador: acceso completo</option>
+                        {Object.entries(ROLES).map(([id, r]) => <option key={id} value={id}>{r.nombre}</option>)}
                     </select>
                 </Campo>
+                <p aria-live="polite" className="-mt-3 text-sm text-stone-600">{ROLES[datos.rol].detalle}</p>
                 <BotonGuardar guardando={guardado.isPending} />
             </form>
         </Modal>
@@ -63,7 +64,7 @@ export default function UsuariosManager() {
                         <li key={u.id} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-stone-50">
                             <span className={`min-w-0 ${u.activo ? '' : 'text-stone-500'}`}>
                                 <span className="block font-medium truncate">{u.nombre}{u.id === actual.id && <span className="font-normal text-stone-500"> (tú)</span>}</span>
-                                <span className="text-sm text-stone-600">{u.usuario} · {u.rol === 'admin' ? 'Administrador' : 'Operador'}{!u.activo && ' · Inactivo'}</span>
+                                <span className="text-sm text-stone-600">{u.usuario} · {nombreRol(u.rol)}{!u.activo && ' · Inactivo'}</span>
                             </span>
                             <span className="flex shrink-0">
                                 <Acciones de={u.nombre} onEdit={() => setEnEdicion(u)} />

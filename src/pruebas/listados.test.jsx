@@ -6,13 +6,14 @@ import Productos from '../pages/Productos';
 import Dashboard from '../pages/Dashboard';
 import Periodo from '../pages/Periodo';
 import { AuthContext } from '../context/AuthContext';
+import { permisosDe } from '../lib/roles';
 import { formatearFecha, formatearNumero } from '../lib/formato';
 import { dibujar, fallo, simularServidor } from './servidorFalso';
 
 const lista = (n) => ({ data: [{ id: n, nombre: `Producto ${n}`, categoria: 'aseo' }], total: 2, total_pages: 2 });
 const productos = (rutas, ruta) => {
     const peticiones = simularServidor({ 'GET /productos/stats': { all: 2, grano: 0, galeria: 0, aseo: 2 }, ...rutas });
-    dibujar(<AuthContext.Provider value={{ esAdmin: true }}><Productos /></AuthContext.Provider>, ruta);
+    dibujar(<AuthContext.Provider value={permisosDe({ rol: 'admin' })}><Productos /></AuthContext.Provider>, ruta);
     return peticiones;
 };
 
@@ -70,19 +71,31 @@ describe('listado de productos', () => {
         expect(await screen.findByText('Producto 1')).toBeInTheDocument();
     });
 
-    it('pide confirmación antes de eliminar', async () => {
-        const peticiones = productos({ 'GET /productos/': lista(1), 'DELETE /productos/1': {} });
-        const borrados = () => peticiones.filter((p) => p.clave === 'DELETE /productos/1').length;
-        await userEvent.click(await screen.findByTitle('Eliminar'));
-        await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-        await userEvent.click(screen.getByTitle('Eliminar'));
+    it('pide confirmación antes de desactivar y avisa si quedan existencias', async () => {
+        const uno = { ...lista(1), data: lista(1).data.map((p) => ({ ...p, activo: true })) };
+        const peticiones = productos({ 'GET /productos/': uno, 'GET /productos/1/stock': { stock_actual: 500 }, 'POST /productos/1/desactivar': {} });
+        const cambios = () => peticiones.filter((p) => p.clave === 'POST /productos/1/desactivar').length;
+        await userEvent.click(await screen.findByTitle('Desactivar'));
+        await userEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+        await userEvent.click(screen.getByTitle('Desactivar'));
+        await screen.findByRole('dialog');
         await userEvent.keyboard('{Escape}');
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-        expect(borrados()).toBe(0);
+        expect(cambios()).toBe(0);
 
-        await userEvent.click(screen.getByTitle('Eliminar'));
-        await userEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
-        await waitFor(() => expect(borrados()).toBe(1));
+        await userEvent.click(screen.getByTitle('Desactivar'));
+        expect(await screen.findByRole('dialog')).toHaveTextContent('Tiene 500 en existencias: seguirá en Stock');
+        await userEvent.click(screen.getByRole('button', { name: 'Desactivar' }));
+        await waitFor(() => expect(cambios()).toBe(1));
+    });
+
+    it('los inactivos tienen su pestaña y se reactivan', async () => {
+        const inactivo = { ...lista(1), data: lista(1).data.map((p) => ({ ...p, activo: false })) };
+        const peticiones = productos({ 'GET /productos/': inactivo, 'GET /productos/stats': { all: 0, inactivos: 1 }, 'POST /productos/1/reactivar': {} });
+        await userEvent.click(await screen.findByRole('button', { name: 'Inactivos 1' }));
+        await waitFor(() => expect(peticiones.some((p) => p.clave === 'GET /productos/' && p.params.activo === false && !p.params.categoria)).toBe(true));
+        await userEvent.click(await screen.findByTitle('Reactivar'));
+        await waitFor(() => expect(peticiones.some((p) => p.clave === 'POST /productos/1/reactivar')).toBe(true));
     });
 });
 
@@ -100,14 +113,14 @@ describe('tablero', () => {
         const peticiones = simularServidor({
             'GET /periodos/': [], 'GET /reportes/dashboard/matrix/global': { ...matriz, resumen: { total: 9, disponible: 5, agotado: 1, negativo: 3 } },
         });
-        dibujar(<Dashboard />);
+        dibujar(<AuthContext.Provider value={permisosDe({ rol: 'operador' })}><Dashboard /></AuthContext.Provider>);
         await userEvent.click(await screen.findByRole('button', { name: /En negativo/ }));
         await waitFor(() => expect(peticiones.at(-1).params.estado).toBe('negativo'));
     });
 
     it('funciona con una API anterior que todavía no envía el resumen', async () => {
         simularServidor({ 'GET /periodos/': [], 'GET /reportes/dashboard/matrix/global': matriz });
-        dibujar(<Dashboard />);
+        dibujar(<AuthContext.Provider value={permisosDe({ rol: 'operador' })}><Dashboard /></AuthContext.Provider>);
         expect(await screen.findByText('Arroz')).toBeInTheDocument();
         expect(screen.queryByText('En negativo')).not.toBeInTheDocument();
         expect(screen.getAllByText('−4')).toHaveLength(2);

@@ -1,6 +1,8 @@
 import { conSigno, formatearNumero } from '../../lib/formato';
+import { estaActivo } from '../../lib/estados';
 import { equivalencias, presentacion } from '../../lib/unidades';
 import { IconoCategoria } from '../ui/Categoria';
+import Inactivo from '../ui/Inactivo';
 
 export const COLUMNA_FIJA = 'sticky left-0 z-10 border-r border-stone-200';
 
@@ -9,7 +11,7 @@ export function CeldaProducto({ fila }) {
         <th scope="row" className={`td text-left font-medium bg-white group-hover:bg-stone-50 ${COLUMNA_FIJA}`}>
             <span className="flex items-center gap-3 w-32 sm:w-auto sm:min-w-64">
                 <span className="hidden sm:block"><IconoCategoria id={fila.categoria} /></span>
-                <span className="wrap-break-word min-w-0">{fila.nombre}{presentacion(fila) && <span className="block text-xs font-normal text-stone-500">{presentacion(fila)}</span>}</span>
+                <span className="wrap-break-word min-w-0">{fila.nombre}{!estaActivo(fila) && <> <Inactivo /></>}{presentacion(fila) && <span className="block text-xs font-normal text-stone-500">{presentacion(fila)}</span>}</span>
             </span>
         </th>
     );
