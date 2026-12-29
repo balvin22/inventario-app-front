@@ -11,7 +11,7 @@ import Seccion from '../ui/Seccion';
 import { useConfirmar } from '../ui/ConfirmarContext';
 import FormFechas from './FormFechas';
 
-const NOMBRE = { nombre: 'nombre', etiqueta: 'Nombre', props: { placeholder: 'Ej.: Enero 2026' } };
+const NOMBRE = { nombre: 'nombre', etiqueta: 'Nombre', props: { placeholder: 'Ej.: PERIODO 5' } };
 const NUMERO = { nombre: 'numero', etiqueta: 'Número de semana', props: { type: 'number', min: 1, inputMode: 'numeric' } };
 const rango = (x) => `${formatearFecha(x.fecha_inicio)} – ${formatearFecha(x.fecha_fin)}`;
 
