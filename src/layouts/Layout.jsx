@@ -4,6 +4,7 @@ import { LayoutDashboard, Package, ArrowLeftRight, Settings, LogOut, KeyRound } 
 import { useAuth } from '../context/AuthContext';
 import CambiarPassword from '../components/CambiarPassword';
 import { nombreRol } from '../lib/roles';
+import Credito from '../components/ui/Credito';
 import Logo from '../components/ui/Logo';
 import LimiteError from '../components/ui/LimiteError';
 
@@ -63,6 +64,7 @@ export default function Layout() {
                     ))}
                 </nav>
                 <div className="mt-auto pt-4 border-t border-marca-700"><Usuario /></div>
+                <Credito className="mt-3 px-1 text-marca-200" />
             </aside>
 
             {/* Móvil y tableta: barra superior y menú inferior */}

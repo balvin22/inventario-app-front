@@ -129,6 +129,16 @@ describe('inicio de sesión', () => {
 describe('acciones según el rol', () => {
     beforeEach(() => guardarToken('abc'));
 
+    it('el crédito aparece al iniciar sesión y dentro', async () => {
+        simularServidor(rutasBase(ADMIN));
+        abrir('/movimientos');
+        await screen.findByTitle('Anular');
+        expect(screen.getByText('Desarrollado por Sebastián Balvín')).toBeInTheDocument();
+        await userEvent.click(screen.getAllByRole('button', { name: 'Cerrar sesión' })[0]);
+        await screen.findByRole('button', { name: 'Entrar' });
+        expect(screen.getByText('Desarrollado por Sebastián Balvín')).toBeInTheDocument();
+    });
+
     it('el administrador ve todas las acciones', async () => {
         simularServidor(rutasBase(ADMIN));
         abrir('/movimientos');
