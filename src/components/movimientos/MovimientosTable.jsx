@@ -30,7 +30,7 @@ function Destino({ m }) {
     return <span className="inline-flex items-start gap-1.5"><Icono size={16} className="shrink-0 mt-0.5 text-stone-400" aria-hidden="true" /><span className="wrap-anywhere">{texto}</span></span>;
 }
 
-export default function MovimientosTable({ movimientos, onEdit, onDelete, getProdName, getProducto, getPeriodoName }) {
+export default function MovimientosTable({ movimientos, onEdit, puedeEditar, onDelete, getProdName, getProducto, getPeriodoName }) {
     return (
         <table className="block md:table w-full">
             <thead className="hidden md:table-header-group bg-stone-50 border-b border-stone-200">
@@ -61,7 +61,7 @@ export default function MovimientosTable({ movimientos, onEdit, onDelete, getPro
                                 {m.usuario_nombre && <span className="block mt-0.5 text-xs text-stone-500">Registró: {m.usuario_nombre}</span>}
                             </td>
                             <td className="col-start-2 row-start-4 self-end text-right whitespace-nowrap">
-                                <Acciones de={`movimiento de ${producto}`} onEdit={m.ajuste ? undefined : () => onEdit(m)} onDelete={onDelete && (() => onDelete(m))} />
+                                <Acciones de={`movimiento de ${producto}`} onEdit={puedeEditar(m) ? () => onEdit(m) : undefined} onDelete={onDelete && (() => onDelete(m))} />
                             </td>
                         </tr>
                     );

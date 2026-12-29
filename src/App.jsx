@@ -27,7 +27,7 @@ const Periodo = lazy(PAGINAS.Periodo);
 const Configuracion = lazy(PAGINAS.Configuracion);
 
 function Rutas() {
-  const { usuario, estado, esAdmin, reintentar } = useAuth();
+  const { usuario, estado, puedeGestionar, puedeRegistrar, reintentar } = useAuth();
 
   // Con la sesión iniciada, las demás páginas se descargan de fondo para que abran al instante
   useEffect(() => {
@@ -57,8 +57,8 @@ function Rutas() {
         <Route path="periodos/:id" element={<Periodo />} />
         <Route path="productos" element={<Productos />} />
         <Route path="movimientos" element={<Movimientos />} />
-        <Route path="movimientos/despacho" element={<Despacho />} />
-        <Route path="configuracion" element={esAdmin ? <Configuracion /> : <Navigate to="/" replace />} />
+        <Route path="movimientos/despacho" element={puedeRegistrar ? <Despacho /> : <Navigate to="/movimientos" replace />} />
+        <Route path="configuracion" element={puedeGestionar ? <Configuracion /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

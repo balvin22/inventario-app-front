@@ -6,13 +6,14 @@ import Productos from '../pages/Productos';
 import Dashboard from '../pages/Dashboard';
 import Periodo from '../pages/Periodo';
 import { AuthContext } from '../context/AuthContext';
+import { permisosDe } from '../lib/roles';
 import { formatearFecha, formatearNumero } from '../lib/formato';
 import { dibujar, fallo, simularServidor } from './servidorFalso';
 
 const lista = (n) => ({ data: [{ id: n, nombre: `Producto ${n}`, categoria: 'aseo' }], total: 2, total_pages: 2 });
 const productos = (rutas, ruta) => {
     const peticiones = simularServidor({ 'GET /productos/stats': { all: 2, grano: 0, galeria: 0, aseo: 2 }, ...rutas });
-    dibujar(<AuthContext.Provider value={{ esAdmin: true }}><Productos /></AuthContext.Provider>, ruta);
+    dibujar(<AuthContext.Provider value={permisosDe({ rol: 'admin' })}><Productos /></AuthContext.Provider>, ruta);
     return peticiones;
 };
 
@@ -81,6 +82,10 @@ describe('listado de productos', () => {
         expect(borrados()).toBe(0);
 
         await userEvent.click(screen.getByTitle('Eliminar'));
+        expect(screen.getByRole('dialog')).toHaveTextContent('Si tiene movimientos, el sistema no dejará eliminarlo');
+        // Hay que confirmar que se leyó, y eso no se recuerda para la próxima vez
+        expect(screen.getByRole('button', { name: 'Eliminar' })).toBeDisabled();
+        await userEvent.click(screen.getByLabelText('Entiendo lo que va a pasar'));
         await userEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
         await waitFor(() => expect(borrados()).toBe(1));
     });
@@ -100,14 +105,14 @@ describe('tablero', () => {
         const peticiones = simularServidor({
             'GET /periodos/': [], 'GET /reportes/dashboard/matrix/global': { ...matriz, resumen: { total: 9, disponible: 5, agotado: 1, negativo: 3 } },
         });
-        dibujar(<Dashboard />);
+        dibujar(<AuthContext.Provider value={permisosDe({ rol: 'operador' })}><Dashboard /></AuthContext.Provider>);
         await userEvent.click(await screen.findByRole('button', { name: /En negativo/ }));
         await waitFor(() => expect(peticiones.at(-1).params.estado).toBe('negativo'));
     });
 
     it('funciona con una API anterior que todavía no envía el resumen', async () => {
         simularServidor({ 'GET /periodos/': [], 'GET /reportes/dashboard/matrix/global': matriz });
-        dibujar(<Dashboard />);
+        dibujar(<AuthContext.Provider value={permisosDe({ rol: 'operador' })}><Dashboard /></AuthContext.Provider>);
         expect(await screen.findByText('Arroz')).toBeInTheDocument();
         expect(screen.queryByText('En negativo')).not.toBeInTheDocument();
         expect(screen.getAllByText('−4')).toHaveLength(2);

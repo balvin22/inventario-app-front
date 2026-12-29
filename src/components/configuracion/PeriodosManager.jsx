@@ -3,6 +3,7 @@ import { ChevronDown, Plus } from 'lucide-react';
 import api from '../../api/axios';
 import { useAccion, usePeriodos, useSemanas } from '../../api/consultas';
 import { formatearFecha } from '../../lib/formato';
+import { CONSTANCIA } from '../../lib/avisos';
 import Acciones from '../ui/Acciones';
 import Panel from '../ui/Panel';
 import Seccion from '../ui/Seccion';
@@ -20,7 +21,8 @@ function Semanas({ periodo }) {
     const [enEdicion, setEnEdicion] = useState(null);
     const borrado = useAccion((s) => api.delete(`/periodos/semanas/${s.id}`), { exito: 'Semana eliminada', error: 'No se pudo eliminar la semana' });
     const eliminar = async (s) => {
-        if (await confirmar({ titulo: 'Eliminar semana', detalle: `Se eliminará la semana ${s.numero} de «${periodo.nombre}».`, accion: 'Eliminar' })) borrado.mutate(s);
+        if (await confirmar({ titulo: 'Eliminar semana', detalle: `Vas a eliminar la semana ${s.numero} de «${periodo.nombre}».`, irreversible: true,
+            consecuencias: ['No se puede deshacer: habría que crearla otra vez.', 'Si tiene movimientos, el sistema no dejará eliminarla.', CONSTANCIA], accion: 'Eliminar' })) borrado.mutate(s);
     };
 
     return (
@@ -53,7 +55,8 @@ export default function PeriodosManager() {
     const [enEdicion, setEnEdicion] = useState(null);
     const borrado = useAccion((p) => api.delete(`/periodos/${p.id}`), { exito: 'Periodo eliminado', error: 'No se pudo eliminar el periodo' });
     const eliminar = async (p) => {
-        if (await confirmar({ titulo: 'Eliminar periodo', detalle: `Se eliminarán «${p.nombre}» y sus semanas. Quedará constancia en el historial.`, accion: 'Eliminar' })) borrado.mutate(p);
+        if (await confirmar({ titulo: 'Eliminar periodo', detalle: `Vas a eliminar «${p.nombre}».`, irreversible: true,
+            consecuencias: ['También se eliminan todas sus semanas.', 'No se puede deshacer: habría que crearlo otra vez.', 'Si tiene movimientos, el sistema no dejará eliminarlo.', CONSTANCIA], accion: 'Eliminar' })) borrado.mutate(p);
     };
 
     return (

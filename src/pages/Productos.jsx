@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import api from '../api/axios';
 import { useAccion, useDatos, usePagina } from '../api/consultas';
 import { useAuth } from '../context/AuthContext';
+import { CONSTANCIA } from '../lib/avisos';
 import { CATEGORIAS } from '../lib/categorias';
 import { useFiltros } from '../lib/useFiltros';
 import ProductForm from '../components/productos/ProductForm';
@@ -17,7 +18,7 @@ import { useConfirmar } from '../components/ui/ConfirmarContext';
 const PESTANAS = [['', 'all', 'Todos'], ...Object.entries(CATEGORIAS).map(([id, c]) => [id, id, c.nombre])];
 
 export default function Productos() {
-    const { esAdmin } = useAuth();
+    const { puedeGestionar } = useAuth();
     const confirmar = useConfirmar();
     const { filtros, pagina, cambiar, irAPagina, limpiar, hayFiltros } = useFiltros(['buscar', 'categoria']);
     const [enEdicion, setEnEdicion] = useState(null); // {} al crear, el producto al editar
@@ -30,9 +31,10 @@ export default function Productos() {
 
     const borrado = useAccion((p) => api.delete(`/productos/${p.id}`), { exito: 'Producto eliminado', error: 'No se pudo eliminar el producto' });
     const eliminar = async (p) => {
-        if (await confirmar({ titulo: 'Eliminar producto', detalle: `«${p.nombre}» se quitará del catálogo. Quedará constancia en el historial.`, accion: 'Eliminar' })) borrado.mutate(p);
+        if (await confirmar({ titulo: 'Eliminar producto', detalle: `Vas a eliminar «${p.nombre}» del catálogo.`, irreversible: true,
+            consecuencias: ['No se podrá volver a elegir en entradas, salidas ni despachos.', 'No se puede deshacer: habría que crearlo otra vez, con sus empaques.', 'Si tiene movimientos, el sistema no dejará eliminarlo.', CONSTANCIA], accion: 'Eliminar' })) borrado.mutate(p);
     };
-    const nuevo = esAdmin && <button type="button" onClick={() => setEnEdicion({})} className="btn btn-primario"><Plus size={18} aria-hidden="true" /> Nuevo producto</button>;
+    const nuevo = puedeGestionar && <button type="button" onClick={() => setEnEdicion({})} className="btn btn-primario"><Plus size={18} aria-hidden="true" /> Nuevo producto</button>;
 
     return (
         <div className="space-y-6">
@@ -55,7 +57,7 @@ export default function Productos() {
                 detalle={hayFiltros ? 'Prueba con otra búsqueda o categoría.' : 'Agrega el primer producto para empezar.'}
                 accion={hayFiltros ? <button type="button" onClick={limpiar} className="btn btn-claro">Quitar filtros</button> : nuevo}
                 pie={<Paginacion page={pagina} totalPages={consulta.data?.total_pages ?? 0} setPage={irAPagina} loading={consulta.isFetching} />}>
-                <ProductTable productos={productos} onEdit={esAdmin ? setEnEdicion : undefined} onDelete={esAdmin ? eliminar : undefined} />
+                <ProductTable productos={productos} onEdit={puedeGestionar ? setEnEdicion : undefined} onDelete={puedeGestionar ? eliminar : undefined} />
             </Panel>
 
             {enEdicion && (

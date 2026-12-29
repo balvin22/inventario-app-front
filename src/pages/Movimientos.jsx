@@ -4,7 +4,10 @@ import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { useAccion, usePagina, usePeriodos, useProductosTodos } from '../api/consultas';
 import { useAuth } from '../context/AuthContext';
+import { CONSTANCIA } from '../lib/avisos';
 import { formatearNumero, plural } from '../lib/formato';
+import { puedeEditarMovimiento } from '../lib/roles';
+import { redondear } from '../lib/unidades';
 import { useFiltros } from '../lib/useFiltros';
 import MovimientoForm from '../components/MovimientoForm';
 import AjusteForm from '../components/movimientos/AjusteForm';
@@ -18,7 +21,7 @@ import { useConfirmar } from '../components/ui/ConfirmarContext';
 const TERCEROS = '__tercero__';
 
 export default function Movimientos() {
-    const { esAdmin } = useAuth();
+    const { usuario, puedeGestionar, puedeRegistrar } = useAuth();
     const confirmar = useConfirmar();
     const { filtros, pagina, cambiar, irAPagina, limpiar, hayFiltros } = useFiltros(['tipo', 'buscar', 'periodo', 'semana', 'destino']);
     const [enEdicion, setEnEdicion] = useState(null); // {} al crear, el movimiento al editar
@@ -44,16 +47,27 @@ export default function Movimientos() {
 
     const borrado = useAccion((m) => api.delete(`/movimientos/${m.id}`), { exito: 'Movimiento eliminado', error: 'No se pudo eliminar el movimiento' });
     const eliminar = async (m) => {
-        const detalle = `Se eliminará ${m.ajuste ? 'el ajuste' : `la ${m.tipo}`} de ${formatearNumero(m.cantidad)} de «${nombreProducto(m.producto_id)}» y cambiarán las existencias. Quedará constancia en el historial.`;
-        if (await confirmar({ titulo: 'Eliminar movimiento', detalle, accion: 'Eliminar' })) borrado.mutate(m);
+        const producto = nombreProducto(m.producto_id);
+        // Se muestra cómo quedarían las existencias; si no se pueden consultar, se avisa igual
+        const antes = await api.get(`/productos/${m.producto_id}/stock`).then((res) => res.data.stock_actual).catch(() => null);
+        const despues = antes === null ? null : redondear(antes + (m.tipo === 'entrada' ? -m.cantidad : m.cantidad));
+        const consecuencias = [
+            antes === null ? `Cambiarán las existencias de «${producto}».`
+                : `Las existencias de «${producto}» pasarán de ${formatearNumero(antes)} a ${formatearNumero(despues)}${despues < 0 ? ': quedarán en negativo' : ''}.`,
+            'Cambiarán también los saldos del periodo, el Excel y el acta.',
+            'No se puede deshacer: habría que registrarlo otra vez.',
+            CONSTANCIA,
+        ];
+        const detalle = `Vas a eliminar ${m.ajuste ? 'el ajuste' : `la ${m.tipo}`} de ${formatearNumero(m.cantidad)} de «${producto}».`;
+        if (await confirmar({ titulo: 'Eliminar movimiento', detalle, consecuencias, irreversible: true, accion: 'Eliminar' })) borrado.mutate(m);
     };
 
     return (
         <div className="space-y-6">
             <Cabecera titulo="Movimientos" detalle={consulta.data ? plural(consulta.data.total, 'registro', 'registros') + (hayFiltros ? ' con estos filtros' : ' en total') : 'Entradas y salidas de la bodega'}>
-                <Link to="/movimientos/despacho" className="btn btn-claro"><Truck size={18} aria-hidden="true" /> Despacho</Link>
-                {esAdmin && <button type="button" onClick={() => setAjustando(true)} className="btn btn-claro"><ClipboardCheck size={18} aria-hidden="true" /> Ajustar por conteo</button>}
-                <button type="button" onClick={() => setEnEdicion({})} className="btn btn-primario"><Plus size={18} aria-hidden="true" /> Registrar movimiento</button>
+                {puedeRegistrar && <Link to="/movimientos/despacho" className="btn btn-claro"><Truck size={18} aria-hidden="true" /> Despacho</Link>}
+                {puedeGestionar && <button type="button" onClick={() => setAjustando(true)} className="btn btn-claro"><ClipboardCheck size={18} aria-hidden="true" /> Ajustar por conteo</button>}
+                {puedeRegistrar && <button type="button" onClick={() => setEnEdicion({})} className="btn btn-primario"><Plus size={18} aria-hidden="true" /> Registrar movimiento</button>}
             </Cabecera>
 
             <MovimientosToolbar filtros={filtros} cambiar={cambiar} limpiar={limpiar} hayFiltros={hayFiltros} periodos={periodos} terceros={TERCEROS} />
@@ -63,7 +77,7 @@ export default function Movimientos() {
                 detalle={hayFiltros ? 'Prueba con otros filtros.' : 'Registra la primera entrada o salida.'}
                 accion={hayFiltros && <button type="button" onClick={limpiar} className="btn btn-claro">Quitar filtros</button>}
                 pie={<Paginacion page={pagina} totalPages={consulta.data?.total_pages ?? 0} setPage={irAPagina} loading={consulta.isFetching} />}>
-                <MovimientosTable movimientos={movimientos} onEdit={setEnEdicion} onDelete={esAdmin ? eliminar : undefined}
+                <MovimientosTable movimientos={movimientos} onEdit={setEnEdicion} puedeEditar={(m) => puedeEditarMovimiento(m, usuario)} onDelete={puedeGestionar ? eliminar : undefined}
                     getProdName={nombreProducto} getProducto={(id) => productos.find((p) => p.id === id)} getPeriodoName={nombrePeriodo} />
             </Panel>
 

@@ -148,7 +148,7 @@ describe('registrar por empaques', () => {
 
     it('la lista muestra el equivalente también en lo registrado en unidades', () => {
         const m = { fecha: '2026-01-05T15:00:00Z', tipo: 'entrada', periodo_id: 1 };
-        dibujar(<MovimientosTable movimientos={[{ ...m, id: 1, producto_id: 1, cantidad: 53 }, { ...m, id: 2, producto_id: 1, cantidad: 60, empaques: [{ nombre: 'caja', unidades: 12, cantidad: 5 }] }, { ...m, id: 3, producto_id: 2, cantidad: 53 }]}
+        dibujar(<MovimientosTable puedeEditar={() => true} movimientos={[{ ...m, id: 1, producto_id: 1, cantidad: 53 }, { ...m, id: 2, producto_id: 1, cantidad: 60, empaques: [{ nombre: 'caja', unidades: 12, cantidad: 5 }] }, { ...m, id: 3, producto_id: 2, cantidad: 53 }]}
             onEdit={vi.fn()} getProdName={() => 'x'} getPeriodoName={() => ''} getProducto={(id) => (id === 1 ? LECHE : { id: 2 })} />);
         const cantidades = screen.getAllByRole('row').slice(1).map((f) => f.querySelectorAll('td')[2].textContent);
         expect(cantidades).toEqual(['532 cajas × 24+ 5 bolsas', '605 cajas × 12', '53']);

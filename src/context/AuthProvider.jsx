@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import api, { obtenerToken, guardarToken, borrarToken, EVENTO_SESION_EXPIRADA } from '../api/axios';
+import { permisosDe } from '../lib/roles';
 import { AuthContext } from './AuthContext';
 
 export default function AuthProvider({ children }) {
@@ -54,7 +55,7 @@ export default function AuthProvider({ children }) {
 
     const valor = {
         usuario, estado, reintentar, iniciarSesion, cerrarSesion,
-        esAdmin: usuario?.rol === 'admin',
+        ...permisosDe(usuario),
     };
 
     return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;

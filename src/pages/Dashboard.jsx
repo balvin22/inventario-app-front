@@ -7,6 +7,7 @@ import { usePagina, usePeriodos } from '../api/consultas';
 import { aFechaLocalInput, descargarArchivo, mensajeError, plural } from '../lib/formato';
 import { useFiltros } from '../lib/useFiltros';
 import { CATEGORIAS } from '../lib/categorias';
+import AvisoActividad from '../components/dashboard/AvisoActividad';
 import ActaDashboardModal from '../components/dashboard/ActaDashboardModal';
 import ResumenStock from '../components/dashboard/ResumenStock';
 import TablaGlobal from '../components/dashboard/TablaGlobal';
@@ -51,6 +52,7 @@ export default function Dashboard() {
                 </button>
             </Cabecera>
 
+            <AvisoActividad />
             {resumen && <ResumenStock resumen={resumen} estado={filtros.estado} onEstado={(estado) => cambiar({ estado })} />}
 
             <div className="grid grid-cols-2 lg:flex gap-3 lg:[&>select]:w-56">

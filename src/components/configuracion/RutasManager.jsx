@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import api from '../../api/axios';
 import { useAccion, useRutas } from '../../api/consultas';
+import { CONSTANCIA } from '../../lib/avisos';
 import Acciones from '../ui/Acciones';
 import BotonGuardar from '../ui/BotonGuardar';
 import Campo from '../ui/Campo';
@@ -35,7 +36,7 @@ export default function RutasManager() {
     const [enEdicion, setEnEdicion] = useState(null);
     const borrado = useAccion((r) => api.delete(`/rutas/${r.id}`), { exito: 'Ruta eliminada', error: 'No se pudo eliminar la ruta' });
     const eliminar = async (r) => {
-        if (await confirmar({ titulo: 'Eliminar ruta', detalle: `«${r.nombre}» dejará de aparecer como destino. Sus movimientos se conservan.`, accion: 'Eliminar' })) borrado.mutate(r);
+        if (await confirmar({ titulo: 'Eliminar ruta', detalle: `Vas a eliminar «${r.nombre}».`, consecuencias: ['Dejará de aparecer como destino en salidas y despachos.', 'Sus movimientos se conservan, también en los reportes.', 'Para recuperarla, crea una ruta con el mismo nombre.', CONSTANCIA], accion: 'Eliminar' })) borrado.mutate(r);
     };
 
     return (

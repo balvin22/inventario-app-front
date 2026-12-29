@@ -9,6 +9,7 @@ const ADMIN = { id: 1, usuario: 'admin', nombre: 'Administradora', rol: 'admin',
 const OPERADOR = { id: 2, usuario: 'ana', nombre: 'Ana Díaz', rol: 'operador', activo: true };
 const PRODUCTO = { id: 1, nombre: 'Arroz', categoria: 'grano', descripcion: '' };
 const MOVIMIENTO = {
+    usuario_id: 2, registrado_en: new Date().toISOString(),
     id: 1, fecha: '2026-01-05T15:00:00Z', producto_id: 1, periodo_id: 1, cantidad: 4, tipo: 'entrada',
     semana_id: null, usuario_nombre: 'Ana Díaz',
 };
