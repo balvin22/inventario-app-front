@@ -6,6 +6,7 @@ import { mensajeError } from '../lib/formato';
 import { useEspera } from '../lib/useEspera';
 import Bodega from '../components/Bodega';
 import Campo from '../components/ui/Campo';
+import Credito from '../components/ui/Credito';
 import Logo from '../components/ui/Logo';
 
 export default function Login() {
@@ -55,8 +56,8 @@ export default function Login() {
                 <Bodega className="hidden lg:block w-full flex-1 min-h-0 overflow-visible" />
             </div>
 
-            <main className="flex-1 flex items-start lg:items-center justify-center px-6 py-10">
-                <form onSubmit={enviar} className="w-full max-w-sm space-y-5">
+            <main className="flex-1 flex flex-col items-center px-6 pt-10 pb-6">
+                <form onSubmit={enviar} className="w-full max-w-sm mb-auto lg:mt-auto space-y-5">
                     <div className="mb-8">
                         <h1 className="text-3xl font-bold tracking-tight">Inicia sesión</h1>
                         <p className="mt-2 text-stone-600">Usa la cuenta que te dio el administrador.</p>
@@ -94,6 +95,7 @@ export default function Login() {
                         {tarda && 'El servidor se está iniciando. Puede tardar hasta un minuto; no cierres la página.'}
                     </p>
                 </form>
+                <Credito className="pt-6 text-stone-500" />
             </main>
         </div>
     );
